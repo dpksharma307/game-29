@@ -5,7 +5,8 @@
 `npm run check` passes. It now includes:
 
 - 20 full matches through the session, with a person who plays at random.
-- Full matches through the screen with Playwright, at phone and desktop sizes, with no page errors and no sideways scrolling at any step.
+- Full matches through the screen with Playwright, at phone and desktop sizes, with no page errors. At every step everything fits on the screen without scrolling, even at 360 × 640.
+- The cards of a trick lie in front of their players, and do not cover each other.
 - An illegal card shows its message and is not played.
 
 ## Deliberate failures
@@ -13,7 +14,8 @@
 | Change | Expected failure |
 |---|---|
 | Clear the status line when a bot declines a pair | Session test |
-| Let the screen play any card without asking the engine | Browser test |
+| Ignore the engine's refusal of a card | Browser test |
+| Stack the cards of a trick in one place | Browser test |
 
 ## By hand
 

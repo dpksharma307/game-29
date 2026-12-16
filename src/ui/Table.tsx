@@ -1,5 +1,16 @@
+import { useState, useSyncExternalStore } from 'react';
+import type { Action } from '../engine/actions';
+import type { Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
+import type { SeatView } from '../engine/view';
+import type { GameSession } from '../match/session';
+import { CardFace } from './CardFace';
+import { Controls } from './Controls';
+import { DealResult } from './DealResult';
+import { messageText } from './messages';
+import { Scoreboard } from './Scoreboard';
 import styles from './Table.module.css';
+import { eventText } from './text';
 
 interface SeatLabel {
   seat: Seat;
@@ -7,7 +18,6 @@ interface SeatLabel {
   role: string;
 }
 
-// In the default, counter-clockwise order of play.
 const SEATS: readonly SeatLabel[] = [
   { seat: 'south', name: 'South', role: 'You' },
   { seat: 'east', name: 'East', role: 'Opponent' },
@@ -15,19 +25,143 @@ const SEATS: readonly SeatLabel[] = [
   { seat: 'west', name: 'West', role: 'Opponent' },
 ];
 
-/** A placeholder until the first playable version (roadmap phase 7). */
-export function Table() {
+interface TableProps {
+  session: GameSession;
+  onNewMatch: () => void;
+}
+
+export function Table({ session, onNewMatch }: TableProps) {
+  const { view, hand, actions, trick, trickWinner, events } = useSyncExternalStore(
+    session.subscribe,
+    session.getSnapshot,
+  );
+  const [message, setMessage] = useState<string | null>(null);
+
+  const act = (action: Action) => {
+    const refusal = session.act(action);
+    setMessage(refusal && messageText(refusal));
+  };
+
+  const stage = view.deal?.stage;
+  const result = stage?.name === 'finished' && !trickWinner ? stage : null;
+  const toAct = trickWinner ? null : turnOf(view);
+
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>29</h1>
-      <ul className={styles.table} aria-label="Card table">
-        {SEATS.map(({ seat, name, role }) => (
-          <li key={seat} className={styles.seat} style={{ gridArea: seat }}>
-            <span className={styles.name}>{name}</span>
-            <span>{role}</span>
-          </li>
-        ))}
-      </ul>
+      <Scoreboard view={view} />
+
+      <div className={styles.table}>
+        <ul role="list" className={styles.seats} aria-label="Card table">
+          {SEATS.map(({ seat, name, role }) => (
+            <li
+              key={seat}
+              className={seatClass(seat, seat === toAct)}
+              style={{ gridArea: seat }}
+              aria-current={seat === toAct ? 'step' : undefined}
+            >
+              <span className={styles.name}>{name}</span>
+              <span>{role}</span>
+              <span className={styles.note}>
+                {seatNotes(view, seat, seat === toAct, seat === trickWinner)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.center}>
+          <div className={styles.trick} role="group" aria-label="Current trick">
+            {trick.map(({ seat, card }) => (
+              <div
+                key={seat}
+                className={`${styles.played ?? ''} ${seat === trickWinner ? (styles.winner ?? '') : ''}`}
+                style={{ gridArea: seat }}
+              >
+                <CardFace card={card} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.news}>
+        {message ? (
+          <p className={styles.message} role="alert">
+            {message}
+          </p>
+        ) : (
+          <p role="status">{events.map(eventText).join(' ')}</p>
+        )}
+      </div>
+      {result ? (
+        <DealResult
+          view={view}
+          stage={result}
+          onNextDeal={session.startDeal}
+          onNewMatch={onNewMatch}
+        />
+      ) : (
+        <>
+          <Controls view={view} actions={actions} onAct={act} />
+          <Hand hand={hand} actions={actions} onPlay={act} />
+        </>
+      )}
     </main>
   );
+}
+
+interface HandProps {
+  hand: readonly Card[];
+  actions: readonly Action[];
+  onPlay: (action: Action) => void;
+}
+
+/** South's cards. An illegal card is dimmed, but choosing it explains why. */
+function Hand({ hand, actions, onPlay }: HandProps) {
+  const playable = actions.flatMap((action) => (action.type === 'play' ? [action.card] : []));
+  const mayPlay = playable.length > 0;
+  return (
+    <div className={styles.hand} role="group" aria-label="Your hand">
+      {hand.map((card) => (
+        <button
+          key={card}
+          type="button"
+          className={styles.handCard}
+          data-dimmed={mayPlay && !playable.includes(card)}
+          aria-disabled={!playable.includes(card)}
+          onClick={() => {
+            if (mayPlay) onPlay({ type: 'play', card });
+          }}
+        >
+          <CardFace card={card} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function seatClass(seat: Seat, active: boolean): string {
+  const across = seat === 'north' || seat === 'south';
+  return [styles.seat, across && styles.across, active && styles.active].filter(Boolean).join(' ');
+}
+
+function turnOf({ deal }: SeatView): Seat | null {
+  const stage = deal?.stage;
+  if (stage?.name === 'auction' || stage?.name === 'playing') return stage.turn;
+  return stage?.name === 'choosing-trump' ? stage.bidder : null;
+}
+
+function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean): string {
+  const stage = view.deal?.stage;
+  if (!stage) return '';
+  const notes: string[] = [];
+  if (wonTrick) notes.push('Won the trick');
+  if (isTurn) notes.push(seat === 'south' ? 'Your turn' : 'Thinking…');
+  if (stage.name === 'auction') {
+    if (stage.passed.includes(seat)) notes.push('Passed');
+    if (stage.highest?.seat === seat) notes.push(`Bid ${String(stage.highest.bid)}`);
+  } else if (stage.bidder === seat) {
+    notes.push('Bidder');
+  }
+  if (view.dealer === seat) notes.push('Dealer');
+  return notes.join(' · ');
 }

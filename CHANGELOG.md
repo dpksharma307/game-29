@@ -2,6 +2,13 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 7: First playable
+
+- You can play a whole match in the browser as South, with three bots that play at random.
+- The screen shows the score, bid, target, trump status, current trick and whose turn it is.
+- Choosing an illegal card explains why it cannot be played.
+- Each deal ends with an explanation of its score.
+
 ## Phase 6: Views, runner and simulation
 
 - Each seat gets its own view of the game, without hidden cards or a trump it may not know.

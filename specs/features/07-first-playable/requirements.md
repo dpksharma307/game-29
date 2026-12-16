@@ -23,7 +23,7 @@ No new rules. The screen shows and explains the ones already built.
 
 - The interface uses only South's view and legal actions, and works out no rules itself.
 - **Timing must not give a secret away.** When a bot decides about a pair, declining takes no extra time and changes nothing on the screen (PAIR-7).
-- Fits a 360 px wide screen without sideways scrolling.
+- Fits a 360 × 640 screen without scrolling.
 - Suits are shown by symbol as well as color.
 
 ## Out of scope
