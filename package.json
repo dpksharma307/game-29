@@ -13,7 +13,7 @@
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "simulate": "MATCHES=10000 vitest run tests/simulation/matches.test.ts --reporter=default",
+    "simulate": "MATCHES=${MATCHES:-10000} vitest run tests/simulation/matches.test.ts --reporter=default",
     "rules": "node scripts/rule-coverage.ts",
     "test:browser": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run rules -- --strict && npm run test:browser"

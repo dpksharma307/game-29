@@ -1,11 +1,11 @@
-import { randomBot } from '../bots/random';
+import { strategicBot } from '../bots/strategic';
 import type { Action, GameEvent, Refusal } from '../engine/actions';
 import { ranksAbove, suitOf, SUITS, type Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import { DEFAULT_SETTINGS } from '../engine/settings';
 import type { PlayedCard } from '../engine/state';
 import type { SeatView } from '../engine/view';
-import { cryptoSource, randomBelow, type RandomSource } from './random';
+import { cryptoSource, type RandomSource } from './random';
 import { MatchRunner } from './runner';
 
 /** How long a bot seems to think, in milliseconds. */
@@ -42,11 +42,10 @@ export class GameSession {
   #timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(random: RandomSource = cryptoSource) {
-    const bot = randomBot((limit) => randomBelow(limit, random));
     this.#runner = new MatchRunner({
       settings: DEFAULT_SETTINGS,
       random,
-      bots: { east: bot, north: bot, west: bot },
+      bots: { east: strategicBot, north: strategicBot, west: strategicBot },
     });
     this.#snapshot = this.#look();
     this.#next = { run: this.startDeal, delay: 0 };

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest';
+import type { Bot } from '../../src/bots/bot';
 import { randomBot } from '../../src/bots/random';
+import { strategicBot } from '../../src/bots/strategic';
 import { legalActions } from '../../src/engine/match';
 import { SEATS } from '../../src/engine/seats';
 import type { MatchState } from '../../src/engine/state';
@@ -12,8 +14,14 @@ import { checkAllCardsPresent, checkPointsTotal, checkTarget } from '../support/
 import { ALL_SETTINGS, pick } from '../support/random-play';
 import { seededSource } from '../support/seeded';
 
-// "npm run simulate" sets this to 10,000.
-const MATCHES = Number(process.env.MATCHES ?? 50);
+const randomBots = (random: RandomSource) => randomBot((limit) => randomBelow(limit, random));
+
+// "npm run simulate" sets the number of matches to 10,000. BOTS picks one kind of bot.
+const KINDS: [name: string, matches: number, makeBot: (random: RandomSource) => Bot][] = [
+  ['random', Number(process.env.MATCHES ?? 50), randomBots],
+  ['strategic', Number(process.env.MATCHES ?? 20), () => strategicBot],
+];
+const kinds = KINDS.filter(([name]) => !process.env.BOTS || process.env.BOTS === name);
 
 /** INV-3: exactly one seat can act, until the deal is finished. */
 function checkSomeoneCanAct(state: MatchState) {
@@ -37,20 +45,20 @@ function checkEverything(state: MatchState, random: RandomSource) {
   }
 }
 
-test(
-  `INV-1, INV-2, INV-3, INV-4, INV-5: ${String(MATCHES)} random matches finish`,
-  { timeout: 3_600_000 },
-  () => {
+test.each(kinds)(
+  'INV-1, INV-2, INV-3, INV-4, INV-5: matches between %s bots finish (%i)',
+  { timeout: 7_200_000 },
+  (name, matches, makeBot) => {
     const wins = { 'south-north': 0, 'east-west': 0 };
     const seen = { made: 0, failed: 0, cancelled: 0, pairs: 0 };
     let mostDeals = 0;
 
-    for (let seed = 1; seed <= MATCHES; seed++) {
+    for (let seed = 1; seed <= matches; seed++) {
       const random = seededSource(seed);
       const checks = seededSource(seed + 1_000_000);
       const settings = ALL_SETTINGS[seed % ALL_SETTINGS.length];
       if (!settings) throw new Error('No settings');
-      const bot = randomBot((limit) => randomBelow(limit, random));
+      const bot = makeBot(random);
       const runner = new MatchRunner({
         settings,
         random,
@@ -79,11 +87,14 @@ test(
       if (winner) wins[winner]++;
     }
 
-    console.log(`${String(MATCHES)} matches:`, wins, seen, `longest match: ${String(mostDeals)} deals`);
-    expect(wins['south-north'] + wins['east-west']).toBe(MATCHES);
+    console.log(`${String(matches)} ${name} matches:`, wins, seen, `longest match: ${String(mostDeals)} deals`);
+    expect(wins['south-north'] + wins['east-west']).toBe(matches);
     // Every kind of deal and either winner must turn up for this to mean anything.
-    for (const count of [...Object.values(seen), ...Object.values(wins)]) {
+    const { cancelled, ...common } = seen;
+    for (const count of [...Object.values(common), ...Object.values(wins)]) {
       expect(count).toBeGreaterThan(0);
     }
+    // Bots that play well almost always ask for trump.
+    if (name === 'random') expect(cancelled).toBeGreaterThan(0);
   },
 );

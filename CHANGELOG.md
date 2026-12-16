@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 8: Strategic bots
+
+- The three bots now bid on the strength of their cards, count cards, support their partner, win cheaply and decide when to ask for trump.
+- They won all 1,000 test matches against the random bots.
+- `BOTS=strategic npm run simulate` simulates only these bots.
+
 ## Phase 7: First playable
 
 - You can play a whole match in the browser as South, with three bots that play at random.
