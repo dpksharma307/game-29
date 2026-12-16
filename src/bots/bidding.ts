@@ -1,5 +1,4 @@
-import { rankOf, suitOf, SUITS, type Card, type Rank, type Suit } from '../engine/cards';
-import { countIn } from './knowledge';
+import { rankOf, suitOf, TRUMPS, type Card, type Rank, type Suit, type Trump } from '../engine/cards';
 
 // Fitted to 60,000 simulated deals, as the average points the bidding team took.
 
@@ -29,6 +28,13 @@ const SIDE_WORTH: Readonly<Record<Rank, number>> = {
 
 const BASE = 10.9;
 
+/**
+ * The fit gave 12.8, but bots that bid on that lost to bots that never chose
+ * Joker. With this value they are equal, and choose it only with several Js.
+ */
+const JOKER_BASE = 11.2;
+const JOKER_WORTH: Readonly<Partial<Record<Rank, number>>> = { J: 2.8, '9': 1.2, A: 0.2 };
+
 /** A pair takes no extra points, but it can lower the target of a higher bid. */
 const PAIR_WORTH = 1;
 
@@ -45,11 +51,15 @@ function bidWorth(hand: readonly Card[], trump: Suit): number {
   return points;
 }
 
-/** The best trump suit for this hand, and the highest sensible bid with it. */
-export function bestTrump(hand: readonly Card[]): { suit: Suit; points: number } {
-  const choices = SUITS.map((suit) => ({ suit, points: bidWorth(hand, suit) }));
-  return choices.reduce((best, choice) => {
-    const better = choice.points - best.points || countIn(hand, choice.suit) - countIn(hand, best.suit);
-    return better > 0 ? choice : best;
-  });
+/** The same for Joker, where every suit is equal and a J is nearly sure to win (TRUMP-5). */
+const jokerWorth = (hand: readonly Card[]): number =>
+  hand.reduce((points, card) => points + (JOKER_WORTH[rankOf(card)] ?? 0), JOKER_BASE + BOLDNESS);
+
+/** The best choice of trump for this hand, and the highest sensible bid with it. */
+export function bestTrump(hand: readonly Card[]): { trump: Trump; points: number } {
+  const choices = TRUMPS.map((trump) => ({
+    trump,
+    points: trump === 'joker' ? jokerWorth(hand) : bidWorth(hand, trump),
+  }));
+  return choices.reduce((best, choice) => (choice.points > best.points ? choice : best));
 }

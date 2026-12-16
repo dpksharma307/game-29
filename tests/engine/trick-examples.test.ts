@@ -1,18 +1,19 @@
 import { expect, test } from 'vitest';
-import type { Suit } from '../../src/engine/cards';
+import type { Trump } from '../../src/engine/cards';
 import { applyAction } from '../../src/engine/match';
 import type { Seat } from '../../src/engine/seats';
 import { move, playingOf, position } from '../support/play';
 
 // "Who wins the trick" in rules.md. Each hand holds just the card played, so a
 // player is void, or holds no trump, whenever the example needs it.
-test.each<[string, Suit, 'hidden' | 'revealed', string[], Seat, number]>([
+test.each<[string, Trump, 'hidden' | 'revealed', string[], Seat, number]>([
   ['EX-1', '♠', 'hidden', ['south 10♥', 'east K♥', 'north A♥', 'west 8♥'], 'north', 2],
   ['EX-2', '♠', 'hidden', ['south A♥', 'east J♠', 'north 7♥', 'west K♥'], 'south', 4],
   ['EX-3', '♠', 'hidden', ['south J♥', 'east ask', 'east 7♠', 'north 9♥', 'west 8♥'], 'east', 5],
   ['EX-4', '♠', 'hidden', ['south A♥', 'east J♠', 'north ask', 'north 7♠', 'west 8♥'], 'north', 4],
   ['EX-5', '♠', 'revealed', ['south J♦', 'east 10♠', 'north 9♠', 'west 8♦'], 'north', 6],
   ['EX-6', '♠', 'hidden', ['south 9♥', 'east ask', 'east K♣', 'north 8♥', 'west 10♥'], 'south', 3],
+  ['EX-19', 'joker', 'hidden', ['south 10♥', 'east ask', 'east J♠', 'north 7♥', 'west K♥'], 'south', 4],
 ])('%s: trump %s, %s: %j', (_, trump, shown, moves, winner, points) => {
   const hands: Partial<Record<Seat, string>> = {};
   for (const [seat, card] of moves.map((text) => text.split(' ') as [Seat, string])) {

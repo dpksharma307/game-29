@@ -17,6 +17,7 @@
 }
 
 .table {
+  position: relative;
   flex: 1;
   display: grid;
   grid-template:
@@ -84,6 +85,11 @@
   display: grid;
   place-items: center;
   min-height: 10.5rem;
+}
+
+/* Leaves room for a long explanation of the result. */
+.center[data-empty='true'] {
+  min-height: 0;
 }
 
 .trick {

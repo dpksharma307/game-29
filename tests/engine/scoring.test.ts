@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { DECK } from '../../src/engine/cards';
 import { applyAction, legalActions, newMatch, startDeal } from '../../src/engine/match';
-import { matchWinner } from '../../src/engine/scoring';
+import { dealWorth, matchWinner } from '../../src/engine/scoring';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import type { MatchState } from '../../src/engine/state';
@@ -37,7 +37,7 @@ function written({ bidder, bid, declare, gamePoints }: Written): MatchState {
   for (const seat of ['east', 'north', 'west', 'south'] as const) {
     calls.push(seat === bidder ? `${seat} ${String(bid)}` : `${seat} pass`);
   }
-  const chosen = act(call(start, ...calls), bidder, { type: 'choose-trump', suit: '♠' });
+  const chosen = act(call(start, ...calls), bidder, { type: 'choose-trump', trump: '♠' });
   return move(chosen, ...movesOfDeal(declare));
 }
 
@@ -65,7 +65,7 @@ test('EX-13: the complete deal plays out as written', () => {
     'north pass',
     'south pass',
   );
-  state = act(state, 'east', { type: 'choose-trump', suit: '♠' });
+  state = act(state, 'east', { type: 'choose-trump', trump: '♠' });
 
   const expected: [Seat, number][] = [
     ['south', 3],
@@ -106,7 +106,7 @@ test('EX-13: the complete deal plays out as written', () => {
     'east-west': 17,
   });
   expect(scored).toEqual([
-    { type: 'deal-scored', team: 'east-west', made: true, points: 17, target: 16 },
+    { type: 'deal-scored', team: 'east-west', made: true, points: 17, target: 16, gamePoints: 1 },
   ]);
   expect(finishedOf(state).outcome).toBe('made');
   expect(state.gamePoints).toEqual({ 'south-north': 0, 'east-west': 1 });
@@ -118,7 +118,7 @@ test('EX-13: the complete deal plays out as written', () => {
 
 test('SCORE-1: play goes on after the result is certain', () => {
   const start = startDeal(newMatch(DEFAULT_SETTINGS, 'south'), WRITTEN_DECK);
-  const chosen = act(call(start, 'east 28'), 'east', { type: 'choose-trump', suit: '♠' });
+  const chosen = act(call(start, 'east 28'), 'east', { type: 'choose-trump', trump: '♠' });
   // Losing the first trick already makes 28 impossible.
   const moves = movesOfDeal(false);
   let state = move(chosen, ...moves.slice(0, 4));
@@ -148,6 +148,43 @@ test.each([
   const end = written({ bidder: 'west', bid, declare });
   expect(finishedOf(end).outcome).toBe(outcome);
   expect(end.gamePoints['east-west']).toBe(change);
+});
+
+test.each([
+  ['EX-14', 20, 20, 10, -1],
+  ['EX-15', 20, 20, 9, -2],
+  ['EX-16', 17, 17, 8, -2],
+  ['EX-17', 20, 16, 9, -2],
+  ['EX-18', 18, 22, 10, -1],
+] as const)('%s: bid %i, target %i and %i points change the score by %i', (_, bid, target, points, worth) => {
+  expect(dealWorth(points, target, bid)).toBe(worth);
+});
+
+test('SCORE-5: less than half of the bid loses 2', () => {
+  // South and North take 11 points.
+  const half = written({ bidder: 'north', bid: 22, declare: false });
+  expect(finishedOf(half)).toMatchObject({ outcome: 'failed', gamePoints: -1 });
+  expect(half.gamePoints).toEqual({ 'south-north': -1, 'east-west': 0 });
+  const less = written({ bidder: 'north', bid: 23, declare: false });
+  expect(finishedOf(less)).toMatchObject({ outcome: 'failed', gamePoints: -2 });
+  expect(less.gamePoints).toEqual({ 'south-north': -2, 'east-west': 0 });
+  // East's pair raises the target to 26, but half of the bid still counts.
+  const raised = written({ bidder: 'north', bid: 22, declare: true });
+  expect(finishedOf(raised)).toMatchObject({ target: 26, gamePoints: -1 });
+});
+
+test('SCORE-6: a team at -5 that loses 2 stops at -6 and loses the match', () => {
+  const from = (points: number) =>
+    written({
+      bidder: 'north',
+      bid: 23,
+      declare: false,
+      gamePoints: { 'south-north': points, 'east-west': 0 },
+    });
+  expect(from(-5).gamePoints['south-north']).toBe(-6);
+  expect(matchWinner(from(-5).gamePoints)).toBe('east-west');
+  expect(from(-4).gamePoints['south-north']).toBe(-6);
+  expect(from(-3).gamePoints['south-north']).toBe(-5);
 });
 
 test('SCORE-4: the defenders’ game points never change', () => {
@@ -230,7 +267,7 @@ test('MATCH-4: the match ends at once, and nothing more can happen', () => {
     { ...fresh, gamePoints: { 'south-north': 0, 'east-west': 5 } },
     WRITTEN_DECK,
   );
-  const chosen = act(call(start, 'east 28'), 'east', { type: 'choose-trump', suit: '♠' });
+  const chosen = act(call(start, 'east 28'), 'east', { type: 'choose-trump', trump: '♠' });
   const stage = { ...playingOf(chosen), bid: 17, target: 17 };
   const lowBid: MatchState = { ...chosen, deal: { ...dealOf(chosen), stage } };
   const beforeLast = move(lowBid, ...movesOfDeal(false).slice(0, -1));

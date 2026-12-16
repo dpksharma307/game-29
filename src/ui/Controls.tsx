@@ -1,7 +1,8 @@
 import type { Action } from '../engine/actions';
+import type { Trump } from '../engine/cards';
 import type { SeatView } from '../engine/view';
 import styles from './Controls.module.css';
-import { isRed, suitName } from './text';
+import { isRed, trumpName, trumpText } from './text';
 
 interface ControlsProps {
   view: SeatView;
@@ -36,13 +37,13 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
             case 'choose-trump':
               return (
                 <button
-                  key={action.suit}
+                  key={action.trump}
                   type="button"
-                  className={`${styles.suit ?? ''} ${isRed(action.suit) ? (styles.red ?? '') : ''}`}
-                  aria-label={`Choose ${suitName(action.suit)}`}
+                  className={trumpClass(action.trump)}
+                  aria-label={`Choose ${trumpName(action.trump)}`}
                   onClick={act}
                 >
-                  {action.suit}
+                  {trumpText(action.trump)}
                 </button>
               );
             case 'ask-for-trump':
@@ -72,6 +73,11 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
   );
 }
 
+function trumpClass(trump: Trump): string | undefined {
+  if (trump === 'joker') return styles.joker;
+  return `${styles.suit ?? ''} ${isRed(trump) ? (styles.red ?? '') : ''}`;
+}
+
 function promptFor({ deal }: SeatView, actions: readonly Action[]): string | null {
   if (actions.length === 0 || !deal) return null;
   const { stage } = deal;
@@ -79,9 +85,10 @@ function promptFor({ deal }: SeatView, actions: readonly Action[]): string | nul
     case 'auction':
       return 'Your turn: bid, or pass.';
     case 'choosing-trump':
-      return `You won the auction at ${String(stage.bid)}. Choose trump. Only you will know it.`;
+      return `You won the auction at ${String(stage.bid)}. Choose trump, or Joker for no trump. Only you will know.`;
     case 'playing':
       if (stage.pairOffered) return `You hold the K and Q of trump (${stage.trump ?? ''}).`;
+      if (stage.mustPlayTrump && stage.trump === 'joker') return 'It is Joker: no suit is trump. Play any card.';
       if (stage.mustPlayTrump) return `Trump is ${stage.trump ?? ''}. Now play a card.`;
       if (stage.trick.length === 0) return 'Your turn: lead any card.';
       if (actions.some((action) => action.type === 'ask-for-trump')) {

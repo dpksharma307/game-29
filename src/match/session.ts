@@ -3,7 +3,7 @@ import type { Action, GameEvent, Refusal } from '../engine/actions';
 import { ranksAbove, suitOf, SUITS, type Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import { DEFAULT_SETTINGS } from '../engine/settings';
-import type { PlayedCard } from '../engine/state';
+import type { PlayedCard, Trick } from '../engine/state';
 import type { SeatView } from '../engine/view';
 import { cryptoSource, type RandomSource } from './random';
 import { MatchRunner } from './runner';
@@ -24,6 +24,8 @@ export interface Snapshot {
   readonly trick: readonly PlayedCard[];
   /** Set while a finished trick is still on the table. */
   readonly trickWinner: Seat | null;
+  /** The last finished trick of the match. A new deal does not clear it (LOOK-1). */
+  readonly lastTrick: Trick | null;
   /** The latest things that happened. */
   readonly events: readonly GameEvent[];
 }
@@ -36,6 +38,7 @@ export class GameSession {
   readonly #listeners = new Set<() => void>();
   #events: readonly GameEvent[] = [];
   #showingTrick = false;
+  #lastTrick: Trick | null = null;
   #snapshot: Snapshot;
   /** The next step, kept so that it can resume after a stop. */
   #next: { run: () => void; delay: number } | null;
@@ -133,13 +136,15 @@ export class GameSession {
     const view = this.#runner.view(HUMAN);
     const stage = view.deal?.stage;
     const inPlay = stage?.name === 'playing' || stage?.name === 'finished' ? stage : null;
-    const lastTrick = this.#showingTrick ? inPlay?.tricks.at(-1) : undefined;
+    this.#lastTrick = inPlay?.tricks.at(-1) ?? this.#lastTrick;
+    const shown = this.#showingTrick ? this.#lastTrick : null;
     return {
       view,
       hand: sortHand(view.deal?.hand ?? []),
       actions: this.#showingTrick ? [] : this.#runner.legalActions(HUMAN),
-      trick: lastTrick?.cards ?? (inPlay?.name === 'playing' ? inPlay.trick : []),
-      trickWinner: lastTrick?.winner ?? null,
+      trick: shown?.cards ?? (inPlay?.name === 'playing' ? inPlay.trick : []),
+      trickWinner: shown?.winner ?? null,
+      lastTrick: this.#lastTrick,
       events: this.#events,
     };
   }

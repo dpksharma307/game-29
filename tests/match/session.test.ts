@@ -57,6 +57,18 @@ test('the screen never shows that nothing happened, which would betray a decline
   }
 });
 
+test('LOOK-1: the last finished trick stays available, also after a new deal starts', () => {
+  let finished: Snapshot['lastTrick'] = null;
+  let duringAuction = 0;
+  playMatch(1, ({ view, trick, trickWinner, lastTrick }) => {
+    if (trickWinner) finished = { winner: trickWinner, cards: trick };
+    expect(lastTrick).toEqual(finished);
+    if (view.deal?.stage.name === 'auction' && lastTrick) duringAuction++;
+  });
+  expect(duringAuction).toBeGreaterThan(0);
+  expect(new GameSession(seededSource(1)).getSnapshot().lastTrick).toBeNull();
+});
+
 test('the hand is sorted by suit, then from high to low', () => {
   const session = new GameSession(seededSource(1));
   session.start();

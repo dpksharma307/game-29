@@ -7,6 +7,7 @@ import type { GameSession } from '../match/session';
 import { CardFace } from './CardFace';
 import { Controls } from './Controls';
 import { DealResult } from './DealResult';
+import { LastTrick } from './LastTrick';
 import { messageText } from './messages';
 import { Scoreboard } from './Scoreboard';
 import styles from './Table.module.css';
@@ -31,7 +32,7 @@ interface TableProps {
 }
 
 export function Table({ session, onNewMatch }: TableProps) {
-  const { view, hand, actions, trick, trickWinner, events } = useSyncExternalStore(
+  const { view, hand, actions, trick, trickWinner, lastTrick, events } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   );
@@ -68,7 +69,7 @@ export function Table({ session, onNewMatch }: TableProps) {
             </li>
           ))}
         </ul>
-        <div className={styles.center}>
+        <div className={styles.center} data-empty={result !== null}>
           <div className={styles.trick} role="group" aria-label="Current trick">
             {trick.map(({ seat, card }) => (
               <div
@@ -81,6 +82,7 @@ export function Table({ session, onNewMatch }: TableProps) {
             ))}
           </div>
         </div>
+        {lastTrick && <LastTrick trick={lastTrick} />}
       </div>
 
       <div className={styles.news}>

@@ -1,5 +1,5 @@
 import type { Action } from '../../src/engine/actions';
-import type { Card, Suit } from '../../src/engine/cards';
+import type { Card, Trump } from '../../src/engine/cards';
 import { applyAction, legalActions, newMatch } from '../../src/engine/match';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
@@ -55,7 +55,7 @@ export function finishAuction(state: MatchState): MatchState {
   while (dealOf(current).stage.name === 'auction') {
     current = act(current, seatToAct(current), { type: 'pass' });
   }
-  return act(current, seatToAct(current), { type: 'choose-trump', suit: '♠' });
+  return act(current, seatToAct(current), { type: 'choose-trump', trump: '♠' });
 }
 
 export function playingOf(state: MatchState): Playing {
@@ -72,7 +72,7 @@ export function finishedOf(state: MatchState): Finished {
 
 interface Position {
   hands: Partial<Record<Seat, string>>;
-  trump: Suit;
+  trump: Trump;
   settings?: Partial<Settings>;
   stage?: Partial<Playing>;
 }

@@ -45,6 +45,9 @@ function explanationFor(stage: FinishedView): string {
   const pair = stage.pairDeclaredBy
     ? ` ${SEAT_NAMES[stage.pairDeclaredBy]} declared a pair, which changed the target from ${String(stage.bid)} to ${String(stage.target)}.`
     : '';
-  const change = stage.outcome === 'made' ? 'gain 1 game point' : 'lose 1 game point';
+  let change = stage.outcome === 'made' ? 'gain 1 game point' : 'lose 1 game point';
+  if (stage.gamePoints === -2) {
+    change = `lose 2 game points, because they took less than half of their bid of ${String(stage.bid)}`;
+  }
   return `${TEAM_NAMES[team]} needed ${String(stage.target)} and took ${pointsText(stage.points[team])}.${pair} They ${change}.`;
 }

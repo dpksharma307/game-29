@@ -3,6 +3,10 @@
 export const SUITS = ['♠', '♥', '♦', '♣'] as const;
 export type Suit = (typeof SUITS)[number];
 
+/** What the bidder can choose: a suit, or Joker, which means that no suit is trump (TRUMP-5). */
+export const TRUMPS = [...SUITS, 'joker'] as const;
+export type Trump = (typeof TRUMPS)[number];
+
 /** From high to low (CARD-2). */
 export const RANKS = ['J', '9', 'A', '10', 'K', 'Q', '8', '7'] as const;
 export type Rank = (typeof RANKS)[number];

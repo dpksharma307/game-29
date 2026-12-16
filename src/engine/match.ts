@@ -1,6 +1,6 @@
 import type { Action, GameEvent, Refusal } from './actions';
 import { legalAuctionActions, openAuction, pass, placeBid } from './auction';
-import { DECK, SUITS, type Card, type Suit } from './cards';
+import { DECK, TRUMPS, type Card, type Trump } from './cards';
 import { pairHolder, targetAfterPair } from './pair';
 import { askForTrump, legalPlayActions, playCard } from './play';
 import { finishDeal, matchWinner } from './scoring';
@@ -53,8 +53,8 @@ export function legalActions(state: MatchState, seat: Seat): Action[] {
     case 'auction':
       return seat === stage.turn ? legalAuctionActions(stage, state.settings) : [];
     case 'choosing-trump':
-      // Any suit, held or not (TRUMP-1).
-      return seat === stage.bidder ? SUITS.map((suit) => ({ type: 'choose-trump', suit })) : [];
+      // Any suit, held or not, or Joker (TRUMP-1).
+      return seat === stage.bidder ? TRUMPS.map((trump) => ({ type: 'choose-trump', trump })) : [];
     case 'playing':
       if (stage.pairOfferedTo) {
         return seat === stage.pairOfferedTo
@@ -83,7 +83,7 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Acti
   }
 
   if (stage.name === 'choosing-trump' && seat === stage.bidder && action.type === 'choose-trump') {
-    return chooseTrump(state, deal, stage, action.suit);
+    return chooseTrump(state, deal, stage, action.trump);
   }
 
   if (stage.name === 'playing' && stage.pairOfferedTo) {
@@ -129,7 +129,7 @@ function chooseTrump(
   state: MatchState,
   deal: Deal,
   { bidder, bid }: ChoosingTrump,
-  trump: Suit,
+  trump: Trump,
 ): ActionResult {
   const { dealer, settings } = state;
   const stage: Playing = {
@@ -149,7 +149,7 @@ function chooseTrump(
   return {
     ok: true,
     state: { ...state, deal: { ...dealPackets(deal, dealer, settings.direction), stage } },
-    // The suit stays secret, so the event does not name it (TRUMP-3).
+    // The choice stays secret, so the event does not name it (TRUMP-3).
     events: [{ type: 'trump-chosen', seat: bidder }, { type: 'cards-dealt' }],
   };
 }

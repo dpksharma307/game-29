@@ -21,7 +21,7 @@ export function pick<T>(items: readonly T[], random: RandomSource): T {
 const CANDIDATES: readonly Action[] = [
   { type: 'pass' },
   ...Array.from({ length: 32 }, (_, bid): Action => ({ type: 'bid', bid })),
-  ...(['♠', '♥', '♦', '♣'] as const).map((suit): Action => ({ type: 'choose-trump', suit })),
+  ...(['♠', '♥', '♦', '♣', 'joker'] as const).map((trump): Action => ({ type: 'choose-trump', trump })),
   { type: 'ask-for-trump' },
   { type: 'declare-pair' },
   { type: 'decline-pair' },

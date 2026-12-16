@@ -38,6 +38,10 @@
   font-size: 1.5rem;
 }
 
+.buttons .joker {
+  padding: 0 0.75rem;
+}
+
 .buttons .red {
   color: #b91c1c;
 }

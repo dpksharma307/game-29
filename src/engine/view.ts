@@ -1,4 +1,4 @@
-import type { Card, Suit } from './cards';
+import type { Card, Trump } from './cards';
 import { matchWinner } from './scoring';
 import type { Seat, Team } from './seats';
 import type { Settings } from './settings';
@@ -20,7 +20,7 @@ interface ContractView {
   readonly bid: number;
   readonly target: number;
   /** Null while this seat may not know it (TRUMP-3). */
-  readonly trump: Suit | null;
+  readonly trump: Trump | null;
   readonly trumpRevealed: boolean;
   readonly pairDeclaredBy: Seat | null;
   readonly tricks: readonly Trick[];
@@ -39,6 +39,7 @@ export interface PlayingView extends ContractView {
 export interface FinishedView extends ContractView {
   readonly name: 'finished';
   readonly outcome: Outcome;
+  readonly gamePoints: number;
 }
 
 export interface DealView {
@@ -106,6 +107,7 @@ function stageView(stage: Deal['stage'], seat: Seat, settings: Settings): DealVi
         name: 'finished',
         ...contractView(stage, seat, settings),
         outcome: stage.outcome,
+        gamePoints: stage.gamePoints,
       };
   }
 }

@@ -129,7 +129,7 @@ test('REVEAL-2: asking shows the suit to everyone and lasts for the rest of the 
   );
   const asked = applyAction(start, 'east', { type: 'ask-for-trump' });
   if (!asked.ok) throw new Error('refused');
-  expect(asked.events).toEqual([{ type: 'trump-revealed', seat: 'east', suit: '♠' }]);
+  expect(asked.events).toEqual([{ type: 'trump-revealed', seat: 'east', trump: '♠' }]);
   expect(playingOf(asked.state).trumpRevealed).toBe(true);
   expect(seatToAct(asked.state)).toBe('east');
   // It cannot be taken back, and it is still revealed in the next trick.
@@ -240,7 +240,7 @@ test('TRICK-4: the winning team collects the points of all four cards', () => {
 function writtenDeal(lastTrickPoint: boolean) {
   const start = startDeal(newMatch({ ...DEFAULT_SETTINGS, lastTrickPoint }, 'south'), WRITTEN_DECK);
   const auction = call(start, 'east 20', 'north pass', 'west pass', 'south pass');
-  return act(auction, 'east', { type: 'choose-trump', suit: '♠' });
+  return act(auction, 'east', { type: 'choose-trump', trump: '♠' });
 }
 
 test.each([

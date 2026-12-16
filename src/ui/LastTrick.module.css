@@ -1,0 +1,61 @@
+/* In the corner of the table, beside North. */
+.open {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 3.75rem;
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+.dialog {
+  width: 17rem;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #14532d;
+  color: #fff;
+  text-align: center;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 50%);
+}
+
+.dialog h2,
+.dialog p {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template:
+    '. north .' auto
+    'west . east' auto
+    '. south .' auto
+    / 1fr 1fr 1fr;
+  gap: 0.25rem;
+  justify-items: center;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  width: 3rem;
+  font-size: 0.875rem;
+}
+
+.cards li[data-winner='true'] {
+  color: #fde047;
+  font-weight: 700;
+}
+
+.cards li[data-winner='true'] > :first-child {
+  outline: 3px solid #fde047;
+}
+
+.close {
+  margin-top: 0.75rem;
+  padding: 0 1.25rem;
+}

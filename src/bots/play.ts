@@ -1,4 +1,4 @@
-import { pointsOf, SUITS, suitOf, type Card, type Suit } from '../engine/cards';
+import { pointsOf, suitOf, TRUMPS, type Card, type Trump } from '../engine/cards';
 import type { PlayedCard } from '../engine/state';
 import {
   ALL_SEATS,
@@ -83,17 +83,22 @@ export function bestCard(
 
 /** How good it is to ask for trump now, and then play the best card allowed. */
 export function valueOfAsking(known: Knowledge): number {
-  const suits: readonly Suit[] = known.trump ? [known.trump] : SUITS;
+  const choices: readonly Trump[] = known.trump ? [known.trump] : TRUMPS;
   // A suit is more likely to be trump if fewer of its cards are in this hand.
-  const weights = suits.map((suit) => 8 - countIn(known.hand, suit));
+  const weights = choices.map((trump) =>
+    trump === 'joker' ? JOKER_WEIGHT : 8 - countIn(known.hand, trump),
+  );
   const total = weights.reduce((sum, weight) => sum + weight, 0);
-  return suits.reduce(
-    (sum, suit, index) => sum + (valueWithTrump(known, suit) * (weights[index] ?? 0)) / total,
+  return choices.reduce(
+    (sum, trump, index) => sum + (valueWithTrump(known, trump) * (weights[index] ?? 0)) / total,
     0,
   );
 }
 
-function valueWithTrump(known: Knowledge, trump: Suit): number {
+/** How likely Joker is, next to 8 for a suit of which this hand holds no card. */
+const JOKER_WEIGHT = 1;
+
+function valueWithTrump(known: Knowledge, trump: Trump): number {
   const after = { ...known, trump, trumpRevealed: true };
   const trumps = known.hand.filter((card) => suitOf(card) === trump);
   return bestCard(after, trumps.length > 0 ? trumps : known.hand).value;

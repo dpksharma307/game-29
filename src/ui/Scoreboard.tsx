@@ -1,12 +1,30 @@
-import type { Seat } from '../engine/seats';
+import type { Seat, Team } from '../engine/seats';
 import type { SeatView } from '../engine/view';
 import styles from './Scoreboard.module.css';
-import { SEAT_NAMES, TEAM_NAMES } from './text';
+import { sixesFor } from './sixes';
+import { isRed, SEAT_NAMES, TEAM_NAMES, trumpText } from './text';
 
 const signed = (points: number) => (points > 0 ? `+${String(points)}` : String(points));
 
 const bidText = (bid: number, seat: Seat) =>
   `${String(bid)} by ${seat === 'south' ? 'you' : SEAT_NAMES[seat]}`;
+
+/** The red and the black six of a team, with one symbol uncovered for each game point. */
+function Sixes({ team, gamePoints }: { team: Team; gamePoints: number }) {
+  return (
+    <span className={styles.sixes} aria-hidden="true">
+      {sixesFor(team, gamePoints).map(({ suit, uncovered }) => (
+        <span key={suit} className={styles.six} data-six={suit} data-red={isRed(suit)}>
+          {[1, 2, 3, 4, 5, 6].map((place) => (
+            <span key={place} data-uncovered={place <= uncovered}>
+              {place <= uncovered ? suit : ''}
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /** The match score and the facts of the current deal. */
 export function Scoreboard({ view }: { view: SeatView }) {
@@ -22,8 +40,9 @@ export function Scoreboard({ view }: { view: SeatView }) {
 
   let trump = 'None yet';
   if (inPlay) {
-    if (inPlay.trumpRevealed) trump = `${inPlay.trump ?? ''} revealed`;
-    else trump = inPlay.trump ? `${inPlay.trump} (secret)` : 'Hidden';
+    const known = inPlay.trump && trumpText(inPlay.trump);
+    if (inPlay.trumpRevealed) trump = `${known ?? ''} revealed`;
+    else trump = known ? `${known} (secret)` : 'Hidden';
   }
 
   return (
@@ -41,7 +60,10 @@ export function Scoreboard({ view }: { view: SeatView }) {
             <tr key={team}>
               <th scope="row">{TEAM_NAMES[team]}</th>
               <td>{inPlay ? inPlay.points[team] : 0}</td>
-              <td>{signed(view.gamePoints[team])}</td>
+              <td>
+                <span className={styles.spoken}>{signed(view.gamePoints[team])}</span>
+                <Sixes team={team} gamePoints={view.gamePoints[team]} />
+              </td>
             </tr>
           ))}
         </tbody>

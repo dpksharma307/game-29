@@ -29,7 +29,9 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-const usable = (page: Page) => page.locator('button:not([aria-disabled="true"])');
+/** Everything that moves the game on, so not the button for the last trick. */
+const usable = (page: Page) =>
+  page.locator('button:not([aria-disabled="true"]):not([aria-haspopup]):not(dialog button)');
 
 test('a whole match can be played through the screen', async ({ page }) => {
   test.setTimeout(180_000);
@@ -39,17 +41,11 @@ test('a whole match can be played through the screen', async ({ page }) => {
   const seen = new Set<string>();
   const newMatch = page.getByRole('button', { name: 'New match' });
   let clicks = 0;
+  let name = 'the start';
   for (; clicks < 3000; clicks++) {
     // Whatever the first usable button is: pass, a trump suit, a card or the next deal.
     const button = usable(page).first();
     await expect(button).toBeVisible();
-    if (await newMatch.isVisible()) break;
-
-    const name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
-    seen.add(name.replace(/^Choose .*/, 'Choose'));
-    // Bid now and then, so that South is sometimes the bidder.
-    const bid = page.getByRole('button', { name: /^Bid / }).first();
-    await (name === 'Pass' && clicks % 3 === 0 ? bid : button).click();
 
     // Nothing may need scrolling, in either direction.
     const overflow = await page.evaluate<[number, number]>(`{
@@ -57,10 +53,23 @@ test('a whole match can be played through the screen', async ({ page }) => {
       [page.scrollWidth - page.clientWidth, page.scrollHeight - page.clientHeight];
     }`);
     expect(overflow, `after "${name}"`).toEqual([0, 0]);
+    if (await newMatch.isVisible()) break;
+
+    name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
+    seen.add(name.replace(/^Choose .*/, 'Choose'));
+    // Bid now and then, so that South is sometimes the bidder.
+    const bid = page.getByRole('button', { name: /^Bid / }).first();
+    await (name === 'Pass' && clicks % 3 === 0 ? bid : button).click();
   }
 
   await expect(page.getByRole('heading', { name: /win the match/ })).toBeVisible();
   await expect(page.getByRole('cell', { name: /^[+-]6$/ })).toHaveCount(1);
+  // One of the four sixes is fully uncovered (MATCH-5).
+  const sixes = await page.locator('[data-six]').all();
+  const uncovered = await Promise.all(
+    sixes.map((six) => six.locator('[data-uncovered="true"]').count()),
+  );
+  expect(uncovered.filter((count) => count === 6)).toHaveLength(1);
   for (const name of ['Pass', 'Choose', 'Ask for trump', 'Next deal']) expect(seen).toContain(name);
 
   await newMatch.click();
@@ -126,4 +135,40 @@ test('the whole hand is on the screen without scrolling', async ({ page }) => {
   for (const card of await page.getByRole('group', { name: 'Your hand' }).getByRole('img').all()) {
     await expect(card).toBeInViewport({ ratio: 1 });
   }
+});
+
+test('the last trick can be viewed during play and in the next auction', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = collectErrors(page);
+  await openGame(page, 3);
+  const open = page.getByRole('button', { name: 'Last trick' });
+  const dialog = page.getByRole('dialog', { name: 'Last trick' });
+  const look = async () => {
+    await open.click();
+    await expect(dialog.getByRole('img')).toHaveCount(4);
+    await expect(dialog.getByText(/^(You|East|North|West) won it\.$/)).toBeVisible();
+    const cards = await dialog.getByRole('listitem').allInnerTexts();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog).toBeHidden();
+    return cards;
+  };
+
+  await expect(usable(page).first()).toBeVisible();
+  await expect(open).toHaveCount(0);
+  for (let clicks = 0; clicks < 200 && (await open.count()) === 0; clicks++) {
+    await usable(page).first().click();
+    await expect(usable(page).first()).toBeVisible();
+  }
+  await look();
+
+  const next = page.getByRole('button', { name: 'Next deal' });
+  for (let clicks = 0; clicks < 200 && !(await next.isVisible()); clicks++) {
+    await usable(page).first().click();
+    await expect(usable(page).first()).toBeVisible();
+  }
+  const last = await look();
+  await next.click();
+  await expect(page.getByRole('group', { name: 'Your hand' }).getByRole('button')).toHaveCount(4);
+  expect(await look()).toEqual(last);
+  expect(errors).toEqual([]);
 });

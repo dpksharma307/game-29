@@ -16,6 +16,12 @@ export function matchWinner(gamePoints: GamePoints): Team | null {
   return null;
 }
 
+/** What a deal is worth to the bidding team (SCORE-3, SCORE-5). */
+export function dealWorth(points: number, target: number, bid: number): 1 | -1 | -2 {
+  if (points >= target) return 1;
+  return points * 2 < bid ? -2 : -1;
+}
+
 /** Scores a deal after its eighth trick. */
 export function finishDeal(
   stage: Playing,
@@ -26,7 +32,7 @@ export function finishDeal(
   const contract = { bidder, bid, target, trump, trumpRevealed, pairDeclaredBy, tricks };
   if (!trumpRevealed) {
     return {
-      stage: { name: 'finished', ...contract, outcome: 'cancelled' }, // SCORE-2
+      stage: { name: 'finished', ...contract, outcome: 'cancelled', gamePoints: 0 }, // SCORE-2
       gamePoints,
       events: [{ type: 'deal-cancelled' }],
     };
@@ -34,13 +40,17 @@ export function finishDeal(
 
   const team = teamOf(bidder);
   const points = pointsTaken(tricks, settings)[team];
-  const made = points >= target; // SCORE-3
-  const updated = { ...gamePoints, [team]: gamePoints[team] + (made ? 1 : -1) };
-  const events: GameEvent[] = [{ type: 'deal-scored', team, made, points, target }];
+  const worth = dealWorth(points, target, bid);
+  const made = worth > 0;
+  // SCORE-6
+  const updated = { ...gamePoints, [team]: Math.max(gamePoints[team] + worth, -MATCH_POINTS) };
+  const events: GameEvent[] = [
+    { type: 'deal-scored', team, made, points, target, gamePoints: worth },
+  ];
   const winner = matchWinner(updated);
   if (winner) events.push({ type: 'match-won', team: winner });
   return {
-    stage: { name: 'finished', ...contract, outcome: made ? 'made' : 'failed' },
+    stage: { name: 'finished', ...contract, outcome: made ? 'made' : 'failed', gamePoints: worth },
     gamePoints: updated,
     events,
   };

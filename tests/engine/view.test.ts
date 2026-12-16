@@ -23,7 +23,7 @@ import { seededSource } from '../support/seeded';
 const chosenByEast = () => {
   const start = startDeal(newMatch(DEFAULT_SETTINGS, 'south'), WRITTEN_DECK);
   const won = call(start, 'east 20', 'north pass', 'west pass', 'south pass');
-  return act(won, 'east', { type: 'choose-trump', suit: '♠' });
+  return act(won, 'east', { type: 'choose-trump', trump: '♠' });
 };
 
 const trumpSeenBy = (state: MatchState) =>
@@ -162,5 +162,5 @@ test('the INV-5 check notices a leaked card and a leaked trump', () => {
   }).toThrow('west can see 9♠');
   expect(() => {
     checkViewHidesSecrets(state, { ...view, extra: '♠' } as typeof view);
-  }).toThrow('trump suit');
+  }).toThrow('choice of trump');
 });

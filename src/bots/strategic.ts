@@ -30,8 +30,8 @@ function chooseFor(view: SeatView, actions: readonly Action[]): Action | undefin
       return bid && bestTrump(hand).points >= bid.bid + margin ? bid : pass;
     }
     case 'choosing-trump': {
-      const { suit } = bestTrump(hand);
-      return actions.find((action) => action.type === 'choose-trump' && action.suit === suit);
+      const { trump } = bestTrump(hand);
+      return actions.find((action) => action.type === 'choose-trump' && action.trump === trump);
     }
     case 'playing': {
       if (stage.pairOffered) {

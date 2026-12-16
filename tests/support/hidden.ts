@@ -1,4 +1,4 @@
-import { SUITS, type Card } from '../../src/engine/cards';
+import { TRUMPS, type Card } from '../../src/engine/cards';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import type { MatchState } from '../../src/engine/state';
 import type { SeatView } from '../../src/engine/view';
@@ -24,7 +24,7 @@ export function scrambleHidden(state: MatchState, seat: Seat, random: RandomSour
   let { stage } = deal;
   if (stage.name === 'playing' || stage.name === 'finished') {
     if (!stage.trumpRevealed && stage.bidder !== seat) {
-      stage = { ...stage, trump: pick(SUITS, random) };
+      stage = { ...stage, trump: pick(TRUMPS, random) };
     }
   }
   if (stage.name === 'playing' && stage.pairOfferedTo !== seat) {
@@ -49,7 +49,7 @@ export function checkViewHidesSecrets(state: MatchState, view: SeatView): void {
   const { stage } = deal;
   if (stage.name !== 'playing' && stage.name !== 'finished') return;
   if (stage.trumpRevealed || stage.bidder === view.seat) return;
-  if (SUITS.some((suit) => seen.has(suit))) {
-    throw new Error(`INV-5 broken. ${view.seat} can see the trump suit.`);
+  if (TRUMPS.some((trump) => seen.has(trump))) {
+    throw new Error(`INV-5 broken. ${view.seat} can see the choice of trump.`);
   }
 }

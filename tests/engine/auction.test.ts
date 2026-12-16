@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Action } from '../../src/engine/actions';
-import { SUITS, suitOf } from '../../src/engine/cards';
+import { TRUMPS, suitOf } from '../../src/engine/cards';
 import { applyAction, legalActions, newMatch, startDeal } from '../../src/engine/match';
 import { SEATS, type Direction, type Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
@@ -131,21 +131,21 @@ test('BID-6: a bid of the maximum ends the auction at once', () => {
   });
 });
 
-test('TRUMP-1: the bidder picks any suit, held or not, after seeing four cards', () => {
+test('TRUMP-1: the bidder picks any suit, held or not, or Joker, after seeing four cards', () => {
   // East's first four cards are 9♠ K♠ 8♥ J♠, with no diamond or club.
   const state = call(opened(), 'east 28');
   expect(dealOf(state).hands.east).toHaveLength(4);
   expect(dealOf(state).hands.east.map(suitOf)).not.toContain('♦');
   expect(legalActions(state, 'east')).toEqual(
-    ['♠', '♥', '♦', '♣'].map((suit) => ({ type: 'choose-trump', suit })),
+    ['♠', '♥', '♦', '♣', 'joker'].map((trump) => ({ type: 'choose-trump', trump })),
   );
-  for (const suit of SUITS) {
-    const chosen = act(state, 'east', { type: 'choose-trump', suit });
+  for (const trump of TRUMPS) {
+    const chosen = act(state, 'east', { type: 'choose-trump', trump });
     expect(dealOf(chosen).stage).toMatchObject({
       name: 'playing',
       bidder: 'east',
       bid: 28,
-      trump: suit,
+      trump,
     });
   }
 });
@@ -154,25 +154,25 @@ test('TRUMP-1: nobody but the bidder may choose', () => {
   const state = call(opened(), 'east 28');
   for (const seat of ['south', 'north', 'west'] as const) {
     expect(legalActions(state, seat)).toEqual([]);
-    expect(() => applyAction(state, seat, { type: 'choose-trump', suit: '♠' })).toThrow(
+    expect(() => applyAction(state, seat, { type: 'choose-trump', trump: '♠' })).toThrow(
       'cannot choose-trump now',
     );
   }
 });
 
 test('TRUMP-2: the choice cannot be changed', () => {
-  const chosen = act(call(opened(), 'east 28'), 'east', { type: 'choose-trump', suit: '♠' });
+  const chosen = act(call(opened(), 'east 28'), 'east', { type: 'choose-trump', trump: '♠' });
   expect(legalActions(chosen, 'east')).not.toContainEqual(
     expect.objectContaining({ type: 'choose-trump' }),
   );
-  expect(() => applyAction(chosen, 'east', { type: 'choose-trump', suit: '♥' })).toThrow(
+  expect(() => applyAction(chosen, 'east', { type: 'choose-trump', trump: '♥' })).toThrow(
     'cannot choose-trump now',
   );
 });
 
 test('TRUMP-4: the bidder plays from a full hand of eight', () => {
   const state = call(opened(), 'east 28');
-  const chosen = act(state, 'east', { type: 'choose-trump', suit: '♠' });
+  const chosen = act(state, 'east', { type: 'choose-trump', trump: '♠' });
   expect(dealOf(chosen).hands.east).toHaveLength(8);
   expect(dealOf(chosen).hands.east.slice(0, 4)).toEqual(dealOf(state).hands.east);
 });
@@ -181,14 +181,14 @@ test('DEAL-4: the second four cards come only when trump is chosen', () => {
   let state = opened();
   for (const next of ['east 16', 'north 17', 'west pass', 'south pass', 'east pass']) {
     expect(handSizes(state)).toEqual([4, 4, 4, 4]);
-    expect(() => applyAction(state, seatToAct(state), { type: 'choose-trump', suit: '♠' })).toThrow(
+    expect(() => applyAction(state, seatToAct(state), { type: 'choose-trump', trump: '♠' })).toThrow(
       'cannot choose-trump now',
     );
     state = call(state, next);
   }
   expect(dealOf(state).stage.name).toBe('choosing-trump');
   expect(handSizes(state)).toEqual([4, 4, 4, 4]);
-  state = act(state, 'north', { type: 'choose-trump', suit: '♠' });
+  state = act(state, 'north', { type: 'choose-trump', trump: '♠' });
   expect(handSizes(state)).toEqual([8, 8, 8, 8]);
   expect(dealOf(state).undealt).toEqual([]);
 });
@@ -205,7 +205,7 @@ test('the written auction in rules.md ends with East at 20', () => {
     'south pass',
   );
   expect(dealOf(state).stage).toEqual({ name: 'choosing-trump', bidder: 'east', bid: 20 });
-  const result = applyAction(state, 'east', { type: 'choose-trump', suit: '♠' });
+  const result = applyAction(state, 'east', { type: 'choose-trump', trump: '♠' });
   if (!result.ok) throw new Error('refused');
   expect(result.events).toEqual([{ type: 'trump-chosen', seat: 'east' }, { type: 'cards-dealt' }]);
   expect(dealOf(result.state)).toMatchObject({

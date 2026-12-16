@@ -1,4 +1,4 @@
-import type { Card, Suit } from './cards';
+import type { Card, Trump } from './cards';
 import type { Seat, Team } from './seats';
 import type { Settings } from './settings';
 
@@ -39,7 +39,7 @@ interface Contract {
   readonly bid: number;
   /** The points the bidding team needs. It starts as the bid, and a pair can change it. */
   readonly target: number;
-  readonly trump: Suit;
+  readonly trump: Trump;
   readonly trumpRevealed: boolean;
   readonly pairDeclaredBy: Seat | null;
   readonly tricks: readonly Trick[];
@@ -61,6 +61,8 @@ export type Outcome = 'made' | 'failed' | 'cancelled';
 export interface Finished extends Contract {
   readonly name: 'finished';
   readonly outcome: Outcome;
+  /** What the deal was worth to the bidding team: 1, -1 or -2, or 0 if it was cancelled. */
+  readonly gamePoints: number;
 }
 
 export interface Deal {

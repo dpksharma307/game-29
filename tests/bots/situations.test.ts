@@ -173,7 +173,7 @@ test('BOT-15: bids with a strong hand, and makes its long suit trump', () => {
   const state = eastHolds('J♠ 9♠ A♠ J♥');
   expect(choice(state)).toEqual({ type: 'bid', bid: 16 });
   const won = call(state, 'east 16', 'north pass', 'west pass', 'south pass');
-  expect(choice(won)).toEqual({ type: 'choose-trump', suit: '♠' });
+  expect(choice(won)).toEqual({ type: 'choose-trump', trump: '♠' });
 });
 
 test('BOT-16: leaves the bid to the partner with an ordinary hand', () => {
@@ -189,6 +189,25 @@ test('BOT-16: outbids an opponent with a hand that leaves the same bid to a part
   const partnerBids = call(start, 'east 16', 'north pass', 'west 17', 'south pass');
   expect(choice(opponentBids)).toEqual({ type: 'bid', bid: 18 });
   expect(choice(partnerBids)).toEqual({ type: 'pass' });
+});
+
+test('BOT-17: chooses Joker with a J in three suits and a low card in the fourth', () => {
+  const won = call(eastHolds('J♥ J♦ J♣ 7♠'), 'east 16', 'north pass', 'west pass', 'south pass');
+  expect(choice(won)).toEqual({ type: 'choose-trump', trump: 'joker' });
+});
+
+test('BOT-18: with Joker, keeps its J when it cannot win the trick', () => {
+  const state = move(
+    position({
+      trump: 'joker',
+      hands: { south: 'J♥ 9♣ 8♣', east: 'Q♥ 8♦ 7♣', north: 'K♥ Q♣ K♣', west: 'J♠ 7♦ A♦' },
+      stage: { bidder: 'south', trumpRevealed: true },
+    }),
+    'south J♥',
+    'east Q♥',
+    'north K♥',
+  );
+  expect(choice(state)).toEqual(plays('7♦'));
 });
 
 test('the same view always gives the same choice', () => {

@@ -50,7 +50,7 @@ test.each(kinds)(
   { timeout: 7_200_000 },
   (name, matches, makeBot) => {
     const wins = { 'south-north': 0, 'east-west': 0 };
-    const seen = { made: 0, failed: 0, cancelled: 0, pairs: 0 };
+    const seen = { made: 0, failed: 0, cancelled: 0, pairs: 0, joker: 0, lostTwo: 0 };
     let mostDeals = 0;
 
     for (let seed = 1; seed <= matches; seed++) {
@@ -78,6 +78,9 @@ test.each(kinds)(
           if (stage?.name !== 'finished') throw new Error('The deal is stuck');
           seen[stage.outcome]++;
           if (stage.pairDeclaredBy) seen.pairs++;
+          const bidderSees = runner.view(stage.bidder).deal?.stage;
+          if (bidderSees?.name === 'finished' && bidderSees.trump === 'joker') seen.joker++;
+          if (stage.gamePoints === -2) seen.lostTwo++;
         }
         mostDeals = Math.max(mostDeals, deals);
       } catch (error) {

@@ -12,6 +12,7 @@ export function pairHolder(
   trickWinner: Seat,
 ): Seat | null {
   if (!stage.trumpRevealed || stage.pairDeclaredBy) return null;
+  if (stage.trump === 'joker') return null; // PAIR-8
   const pair: Card[] = [`K${stage.trump}`, `Q${stage.trump}`];
   const holder = SEATS.find((seat) => pair.every((card) => hands[seat].includes(card)));
   return holder && teamOf(holder) === teamOf(trickWinner) ? holder : null;

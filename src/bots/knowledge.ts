@@ -1,4 +1,4 @@
-import { DECK, RANKS, rankOf, ranksAbove, suitOf, type Card, type Suit } from '../engine/cards';
+import { DECK, RANKS, rankOf, ranksAbove, suitOf, type Card, type Suit, type Trump } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import type { PlayedCard } from '../engine/state';
 import type { DealView, PlayingView } from '../engine/view';
@@ -23,8 +23,8 @@ export interface Knowledge {
   /** Suits that a player has shown they do not have. */
   readonly voids: Readonly<Record<Seat, ReadonlySet<Suit>>>;
   readonly trick: readonly PlayedCard[];
-  /** The trump suit, if this seat knows it. */
-  readonly trump: Suit | null;
+  /** The choice of trump, if this seat knows it. */
+  readonly trump: Trump | null;
   readonly trumpRevealed: boolean;
 }
 
@@ -97,6 +97,7 @@ export function chanceToBeat(known: Knowledge, seat: Seat, best: PlayedCard, led
         outIn(led).filter((card) => ranksAbove(card, best.card)),
         led,
       );
+  if (trump === 'joker') return follows; // Nobody can trump.
   const isVoid = 1 - holdsOneOf(outIn(led), led);
   // While trump is hidden, a void player must first think of asking for it.
   const trumps = trump ? holdsOneOf(beating(outIn(trump)), trump) : UNKNOWN_TRUMP_CHANCE;

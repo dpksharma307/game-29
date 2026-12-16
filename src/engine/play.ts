@@ -1,5 +1,5 @@
 import type { Action, GameEvent, Refusal } from './actions';
-import { suitOf, type Card, type Suit } from './cards';
+import { suitOf, type Card, type Trump } from './cards';
 import { nextSeat } from './seats';
 import type { Settings } from './settings';
 import type { PlayedCard, Playing, Trick } from './state';
@@ -7,7 +7,7 @@ import { trickPoints, trickWinner } from './tricks';
 
 type Hand = readonly Card[];
 
-const holds = (hand: Hand, suit: Suit) => hand.some((card) => suitOf(card) === suit);
+const holds = (hand: Hand, suit: Trump) => hand.some((card) => suitOf(card) === suit);
 
 /** Why this card may not be played now, or null if it may. */
 function refuseCard(stage: Playing, hand: Hand, card: Card): Refusal | null {
@@ -18,7 +18,8 @@ function refuseCard(stage: Playing, hand: Hand, card: Card): Refusal | null {
     return suitOf(card) === suitLed ? null : { id: 'MSG-1', suitLed }; // PLAY-3
   }
   const { mustPlayTrump, trump } = stage;
-  if (mustPlayTrump && holds(hand, trump) && suitOf(card) !== trump) {
+  // With Joker nobody holds a trump, so any card will do (TRUMP-6).
+  if (mustPlayTrump && trump !== 'joker' && holds(hand, trump) && suitOf(card) !== trump) {
     return { id: 'MSG-2', trump }; // REVEAL-3
   }
   return null; // PLAY-4
@@ -56,7 +57,7 @@ export function askForTrump(stage: Playing, hand: Hand): PlayStep | Refused {
   if (stage.trumpRevealed) throw new Error('Trump has already been revealed.');
   return {
     stage: { ...stage, trumpRevealed: true, mustPlayTrump: true },
-    events: [{ type: 'trump-revealed', seat: stage.turn, suit: stage.trump }],
+    events: [{ type: 'trump-revealed', seat: stage.turn, trump: stage.trump }],
   };
 }
 

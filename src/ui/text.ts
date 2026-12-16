@@ -1,5 +1,5 @@
 import type { GameEvent } from '../engine/actions';
-import type { Card, Suit } from '../engine/cards';
+import type { Card, Suit, Trump } from '../engine/cards';
 import type { Seat, Team } from '../engine/seats';
 
 export const SEAT_NAMES: Readonly<Record<Seat, string>> = {
@@ -29,7 +29,10 @@ export const faceOf = (card: Card) => ({
 
 export const isRed = (suit: Suit) => suit === '♥' || suit === '♦';
 
-export const suitName = (suit: Suit) => SUIT_NAMES[suit];
+export const trumpName = (trump: Trump) => (trump === 'joker' ? 'Joker' : SUIT_NAMES[trump]);
+
+/** A suit as its symbol, and Joker as a word. */
+export const trumpText = (trump: Trump) => (trump === 'joker' ? 'Joker' : trump);
 
 export function cardName(card: Card): string {
   const { rank, suit } = faceOf(card);
@@ -55,7 +58,7 @@ export function eventText(event: GameEvent): string {
     case 'cards-dealt':
       return 'Everyone gets four more cards.';
     case 'trump-revealed':
-      return `${says(event.seat, 'ask')} for trump. It is ${event.suit}.`;
+      return `${says(event.seat, 'ask')} for trump. It is ${trumpText(event.trump)}${event.trump === 'joker' ? ', so no suit is trump' : ''}.`;
     case 'card-played':
       return `${says(event.seat, 'play')} ${event.card}.`;
     case 'trick-won':
