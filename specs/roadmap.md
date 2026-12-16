@@ -126,7 +126,7 @@ Added 2026-12-16, after the MVP was built.
 
 ### 11. Release
 
-**Decide first:** personal project or public release, and where to host it.
+**Decided 2026-12-16:** a public release on GitHub Pages.
 
 - Run the 10,000-match simulation with strategic bots.
 - Ask someone who knows 29 to finish a match without help.

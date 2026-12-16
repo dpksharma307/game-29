@@ -2,6 +2,11 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 11: Release
+
+- The game is public at https://dpksharma307.github.io/game-29/.
+- `npm run release` checks, builds and publishes it.
+
 ## Phase 10: Polish
 
 - The table and cards have a finished look, and cards are larger on large screens.

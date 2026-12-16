@@ -92,7 +92,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 
 ## Open questions
 
-1. Is this a personal project or a public release?
+None. The game is a public release on GitHub Pages. **(decided 2026-12-16)**
 
 ## Next specs
 

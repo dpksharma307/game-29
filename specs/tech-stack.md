@@ -20,7 +20,7 @@ The game is a static website that runs entirely in the browser. It has no server
 | Accessibility checks | axe | Finds missing names and weak contrast. A development tool, not shipped |
 | Code checks | ESLint with typescript-eslint | Also enforces the layer boundaries below |
 | Storage | `localStorage` | Holds one saved match and the settings |
-| Hosting | Any static host | Chosen when mission.md says whether the game is public |
+| Hosting | GitHub Pages | Free, and serves static files. `npm run release` publishes to the `gh-pages` branch |
 
 React and React DOM are the only libraries shipped to players. Adding another needs a reason written here.
 
@@ -184,4 +184,4 @@ Type checks, lint, engine tests and a short simulation run on every change. The 
 
 ## Open questions
 
-1. Where will it be hosted? This waits on whether it is personal or public.
+None.

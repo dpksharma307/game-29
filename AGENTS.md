@@ -55,5 +55,6 @@ npx playwright install chromium webkit
 | `npm test` | Engine, bot, simulation and tool tests |
 | `npm run rules` | Lists rules with no passing test. Run `npm test` first. In `npm run check`, a gap is a failure |
 | `npm run simulate` | Plays 10,000 full matches, in about 20 minutes. Not part of `check` |
+| `npm run release` | Checks, builds and publishes the game to GitHub Pages. Only when the user asks |
 | `npm run test:browser` | Builds the app and tests it in Chromium and WebKit |
 | `npm run test:firefox` | Plays a deal in Firefox. Needs `npx playwright install firefox`. Not part of `check`, because macOS may block it |
