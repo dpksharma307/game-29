@@ -1,14 +1,16 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Action } from '../engine/actions';
 import type { Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import type { SeatView } from '../engine/view';
 import type { GameSession } from '../match/session';
+import { Announcer } from './Announcer';
 import { CardFace } from './CardFace';
 import { Controls } from './Controls';
 import { DealResult } from './DealResult';
 import { LastTrick } from './LastTrick';
 import { messageText } from './messages';
+import { promptFor } from './prompt';
 import { Panel } from './Panel';
 import { Rules } from './Rules';
 import { Scoreboard } from './Scoreboard';
@@ -37,13 +39,28 @@ interface TableProps {
 }
 
 export function Table({ session, isSaving, onLeave }: TableProps) {
-  const { view, hand, actions, trick, trickWinner, lastTrick, events } = useSyncExternalStore(
+  const { view, hand, actions, trick, trickWinner, lastTrick, events, dealEvents } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   );
   const [message, setMessage] = useState<string | null>(null);
 
+  // Once South acts, the button that was used is gone, and keyboard focus with it.
+  // It then moves to the area with the next buttons. It moves only then, because
+  // moving it while others play would interrupt a screen reader.
+  const controls = useRef<HTMLDivElement>(null);
+  const hasActed = useRef(true);
+  useEffect(() => {
+    if (hasActed.current && document.activeElement === document.body) controls.current?.focus();
+    hasActed.current = false;
+  });
+
+  const startDeal = () => {
+    hasActed.current = true;
+    session.startDeal();
+  };
   const act = (action: Action) => {
+    hasActed.current = true;
     const refusal = session.act(action);
     setMessage(refusal && messageText(refusal));
   };
@@ -88,9 +105,10 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
               <div
                 key={seat}
                 className={`${styles.played ?? ''} ${seat === trickWinner ? (styles.winner ?? '') : ''}`}
+                data-from={seat}
                 style={{ gridArea: seat }}
               >
-                <CardFace card={card} />
+                <CardFace card={card} playedBy={seat} />
               </div>
             ))}
           </div>
@@ -111,22 +129,32 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
             {message}
           </p>
         ) : (
-          <p role="status">{events.map(eventText).join(' ')}</p>
+          <p>{events.map(eventText).join(' ')}</p>
         )}
       </div>
-      {result ? (
-        <DealResult
-          view={view}
-          stage={result}
-          onNextDeal={session.startDeal}
-          onNewMatch={onLeave}
-        />
-      ) : (
-        <>
-          <Controls view={view} actions={actions} onAct={act} />
-          <Hand hand={hand} actions={actions} onPlay={act} />
-        </>
-      )}
+      <Announcer dealEvents={dealEvents} prompt={result ? null : promptFor(view, actions)} />
+
+      <div
+        ref={controls}
+        className={styles.controls}
+        role="group"
+        aria-label="Your move"
+        tabIndex={-1}
+      >
+        {result ? (
+          <DealResult
+            view={view}
+            stage={result}
+            onNextDeal={startDeal}
+            onNewMatch={onLeave}
+          />
+        ) : (
+          <>
+            <Controls view={view} actions={actions} onAct={act} />
+            <Hand hand={hand} actions={actions} onPlay={act} />
+          </>
+        )}
+      </div>
     </main>
   );
 }

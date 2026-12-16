@@ -1,14 +1,24 @@
+/* The face grows with the card. */
 .card {
+  container-type: inline-size;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  border-radius: 12% / 9%;
+  background: linear-gradient(160deg, #fff 60%, #eef1f4);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 15%),
+    0 2px 5px rgb(0 0 0 / 35%);
+  color: #111;
+}
+
+.face {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  border-radius: 0.4rem;
-  background: #fff;
-  color: #111;
-  font-size: 1.15rem;
+  height: 100%;
+  font-size: 48cqw;
   font-weight: 700;
   line-height: 1.15;
 }

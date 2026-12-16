@@ -16,7 +16,8 @@ The game is a static website that runs entirely in the browser. It has no server
 | Styling | Plain CSS, with CSS Modules | Enough for one table screen and a few dialogs |
 | Cards | Drawn with HTML, CSS and SVG | Sharp at any size, with no card artwork to license |
 | Engine, bot and simulation tests | Vitest | Shares Vite's setup |
-| Browser tests | Playwright | Plays the real game at phone and desktop sizes |
+| Browser tests | Playwright | Plays the real game at phone and desktop sizes, and a deal in WebKit and Firefox |
+| Accessibility checks | axe | Finds missing names and weak contrast. A development tool, not shipped |
 | Code checks | ESLint with typescript-eslint | Also enforces the layer boundaries below |
 | Storage | `localStorage` | Holds one saved match and the settings |
 | Hosting | Any static host | Chosen when mission.md says whether the game is public |
@@ -36,6 +37,7 @@ Current on 2026-12-16. The skeleton (phase 1) builds and passes its checks with 
 | @vitejs/plugin-react | 6.3.1 |
 | Vitest | 5.1.2 |
 | Playwright | 1.66.0 |
+| @axe-core/playwright | 4.14.1 |
 | ESLint | 10.17.0 |
 | typescript-eslint | 8.76.0 |
 | eslint-plugin-react-hooks | 7.1.1 |

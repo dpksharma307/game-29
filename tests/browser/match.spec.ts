@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { collectErrors, openGame, overflow, usable } from './support';
+import { collectErrors, openGame, overflow, overlaps, usable } from './support';
 
 test('a whole match can be played through the screen', async ({ page }, { project }) => {
   test.setTimeout(180_000);
@@ -18,13 +18,16 @@ test('a whole match can be played through the screen', async ({ page }, { projec
 
     // Nothing may need scrolling, in either direction.
     expect(await overflow(page), `after "${name}"`).toEqual([0, 0]);
+    expect(await overlaps(page), `after "${name}"`).toEqual([]);
     if (await newMatch.isVisible()) break;
 
     name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
     seen.add(name.replace(/^Choose .*/, 'Choose'));
     // Bid now and then, so that South is sometimes the bidder.
     const bid = page.getByRole('button', { name: /^Bid / }).first();
-    await (name === 'Pass' && clicks % 3 === 0 ? bid : button).click();
+    const chosen = name === 'Pass' && clicks % 3 === 0 ? bid : button;
+    // The phone is played by touch.
+    await (project.name === 'phone' ? chosen.tap() : chosen.click());
   }
 
   await expect(page.getByRole('heading', { name: /win the match/ })).toBeVisible();

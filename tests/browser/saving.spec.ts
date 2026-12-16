@@ -129,14 +129,14 @@ test('asking for trump when it is not allowed explains why', async ({ page }) =>
 test('nobody plays while a panel is open', async ({ page }) => {
   test.setTimeout(60_000);
   await openGame(page, 3);
-  const status = page.getByRole('status');
+  const log = page.getByRole('log');
   await playUntil(page, async () => (await hand(page).count()) === 8);
   // South plays a card, and the panel opens before the others have answered.
   await usable(page).first().click();
   await button(page, 'Rules').click();
-  const before = await status.textContent();
+  const before = await log.textContent();
   await page.waitForTimeout(500); // About 35 pauses of a bot at this speed.
-  expect(await status.textContent()).toBe(before);
+  expect(await log.textContent()).toBe(before);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(usable(page).first()).toBeVisible();

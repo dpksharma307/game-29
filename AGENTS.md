@@ -41,7 +41,7 @@ Use Node 24 (see `.nvmrc`). Check with `node -v`. Then:
 
 ```sh
 npm ci
-npx playwright install chromium
+npx playwright install chromium webkit
 ```
 
 ## Commands
@@ -55,4 +55,5 @@ npx playwright install chromium
 | `npm test` | Engine, bot, simulation and tool tests |
 | `npm run rules` | Lists rules with no passing test. Run `npm test` first. In `npm run check`, a gap is a failure |
 | `npm run simulate` | Plays 10,000 full matches, in about 20 minutes. Not part of `check` |
-| `npm run test:browser` | Builds the app and tests it in a browser |
+| `npm run test:browser` | Builds the app and tests it in Chromium and WebKit |
+| `npm run test:firefox` | Plays a deal in Firefox. Needs `npx playwright install firefox`. Not part of `check`, because macOS may block it |

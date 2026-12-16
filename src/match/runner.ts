@@ -33,6 +33,7 @@ export class MatchRunner {
   readonly #firstDealer: Seat;
   readonly #steps: RecordedStep[] = [];
   #lastEvents: readonly GameEvent[] = [];
+  #dealEvents: readonly GameEvent[] = [];
   #lastTrick: Trick | null = null;
 
   constructor(options: RunnerOptions, firstDealer = chooseFirstDealer(options.random)) {
@@ -70,6 +71,11 @@ export class MatchRunner {
     return this.#lastEvents;
   }
 
+  /** Everything that has happened in this deal. */
+  get dealEvents(): readonly GameEvent[] {
+    return this.#dealEvents;
+  }
+
   /** The last finished trick of the match, also after a new deal has started (LOOK-1). */
   get lastTrick(): Trick | null {
     return this.#lastTrick;
@@ -94,6 +100,7 @@ export class MatchRunner {
 
   #deal(deck: readonly Card[]): void {
     this.#lastEvents = [];
+    this.#dealEvents = [];
     this.#update(startDeal(this.#state, deck));
     this.#steps.push({ deck });
   }
@@ -105,7 +112,10 @@ export class MatchRunner {
     this.#steps.push({ seat, action });
     // A declined pair has no events. Showing that nothing happened would tell
     // the others that there was a pair (PAIR-7).
-    if (result.events.length > 0) this.#lastEvents = result.events;
+    if (result.events.length > 0) {
+      this.#lastEvents = result.events;
+      this.#dealEvents = [...this.#dealEvents, ...result.events];
+    }
     this.#update(result.state);
     return { refusal: null, events: result.events };
   }

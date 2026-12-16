@@ -16,6 +16,7 @@
     "simulate": "MATCHES=${MATCHES:-10000} vitest run tests/simulation/matches.test.ts --reporter=default",
     "rules": "node scripts/rule-coverage.ts",
     "test:browser": "playwright test",
+    "test:firefox": "FIREFOX=1 playwright test --project=firefox",
     "check": "npm run typecheck && npm run lint && npm test && npm run rules -- --strict && npm run test:browser"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",

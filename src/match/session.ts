@@ -30,6 +30,8 @@ export interface Snapshot {
   readonly lastTrick: Trick | null;
   /** The latest things that happened. */
   readonly events: readonly GameEvent[];
+  /** Everything that has happened in this deal, so that none of it goes unannounced. */
+  readonly dealEvents: readonly GameEvent[];
 }
 
 const HUMAN = 'south';
@@ -175,7 +177,7 @@ export class GameSession {
   #look(): Snapshot {
     const view = this.#runner.view(HUMAN);
     const stage = view.deal?.stage;
-    const { lastTrick, lastEvents } = this.#runner;
+    const { lastTrick, lastEvents, dealEvents } = this.#runner;
     const shown = this.#showingTrick ? lastTrick : null;
     return {
       view,
@@ -185,6 +187,7 @@ export class GameSession {
       trickWinner: shown?.winner ?? null,
       lastTrick,
       events: lastEvents,
+      dealEvents,
     };
   }
 }

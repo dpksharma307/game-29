@@ -2,6 +2,14 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 10: Polish
+
+- The table and cards have a finished look, and cards are larger on large screens.
+- Played cards move in from their player, unless the system asks for less motion.
+- A whole match can be played with the keyboard alone.
+- Screen readers hear every event in words, and who played each card.
+- Contrast and names are checked against WCAG AA, and the game is also tested in WebKit, the engine of Safari.
+
 ## Phase 9: Settings, help and saving
 
 - A start screen offers the minimum bid, direction and last-trick point, and remembers them.

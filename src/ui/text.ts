@@ -23,6 +23,13 @@ const SUIT_NAMES: Readonly<Record<Suit, string>> = {
   '♣': 'clubs',
 };
 
+const RANK_NAMES: Readonly<Record<string, string>> = {
+  J: 'Jack',
+  Q: 'Queen',
+  K: 'King',
+  A: 'Ace',
+};
+
 /** Splits a card such as "10♥" into the parts to draw. */
 export const faceOf = (card: Card) => ({
   rank: card.slice(0, -1),
@@ -38,7 +45,7 @@ export const trumpText = (trump: Trump) => (trump === 'joker' ? 'Joker' : trump)
 
 export function cardName(card: Card): string {
   const { rank, suit } = faceOf(card);
-  return `${rank} of ${SUIT_NAMES[suit]}`;
+  return `${RANK_NAMES[rank] ?? rank} of ${SUIT_NAMES[suit]}`;
 }
 
 /** "You bid", but "East bids". */
@@ -71,6 +78,27 @@ export function eventText(event: GameEvent): string {
     case 'deal-scored':
     case 'match-won':
       return ''; // The result panel explains these.
+  }
+}
+
+/** Writes cards and suits as words. Screen readers read the symbols badly or not at all. */
+export const inWords = (text: string): string =>
+  text
+    .replace(/(?:10|[789JQKA])[♠♥♦♣]/g, (card) => cardName(card as Card))
+    .replace(/[♠♥♦♣]/g, (suit) => SUIT_NAMES[suit as Suit])
+    .replace(/\bK and Q\b/g, 'King and Queen');
+
+/** What a screen reader says about an event, including those explained by the result panel. */
+export function spokenText(event: GameEvent): string {
+  switch (event.type) {
+    case 'deal-scored':
+      return `Bid ${event.made ? 'made' : 'failed'}. ${TEAM_NAMES[event.team]} needed ${String(event.target)} and took ${pointsText(event.points)}.`;
+    case 'deal-cancelled':
+      return 'Nobody asked for trump. The deal is cancelled.';
+    case 'match-won':
+      return `${TEAM_NAMES[event.team]} win the match.`;
+    default:
+      return inWords(eventText(event));
   }
 }
 

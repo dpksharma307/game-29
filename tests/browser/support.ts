@@ -51,3 +51,20 @@ export async function playUntil(page: Page, stop: () => Promise<boolean>) {
   }
   throw new Error('It never happened');
 }
+
+/** Pairs of buttons, seats and table cards that lie over each other. There should be none. */
+export const overlaps = (page: Page) =>
+  page.evaluate<string[]>(`{
+    const boxes = [...document.querySelectorAll('main button, main li, [aria-label="Current trick"] [role=img], main table, main dl')]
+      .filter((element) => !element.closest('dialog'))
+      .map((element) => ({
+        name: element.getAttribute('aria-label') ?? element.innerText.replaceAll('\\n', ' '),
+        box: element.getBoundingClientRect(),
+      }));
+    boxes.flatMap((a, index) =>
+      boxes.slice(index + 1)
+        .filter((b) =>
+          Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 0.5 &&
+          Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 0.5)
+        .map((b) => a.name + ' / ' + b.name));
+  }`);

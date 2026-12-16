@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings } from '../engine/settings';
 import styles from './StartScreen.module.css';
 
@@ -14,8 +14,13 @@ interface StartScreenProps {
 /** Chooses the house rules for the next match (SET-1 to SET-3). */
 export function StartScreen({ lastUsed, damaged, saving, onStart }: StartScreenProps) {
   const [settings, setSettings] = useState(lastUsed);
+  const page = useRef<HTMLElement>(null);
+  // After a match, focus would otherwise be lost with the table.
+  useEffect(() => {
+    if (document.activeElement === document.body) page.current?.focus();
+  }, []);
   return (
-    <main className={styles.page}>
+    <main ref={page} className={styles.page} tabIndex={-1}>
       <h1>29</h1>
       <p>You and North play against East and West.</p>
       {damaged && (
