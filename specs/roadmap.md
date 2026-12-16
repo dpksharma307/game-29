@@ -15,7 +15,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 4. Tricks and reveal | Eight legal tricks with correct winners | [x] |
 | 5. Pair, scoring and match | The full rules, from first deal to +6 or -6 | [x] |
 | 6. Views, runner and simulation | Thousands of complete matches with no human | [x] |
-| 7. First playable | You can play a match against random bots | [ ] |
+| 7. First playable | You can play a match against random bots | [x] |
 | 8. Strategic bots | **MVP:** a match worth playing | [ ] |
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [ ] |
