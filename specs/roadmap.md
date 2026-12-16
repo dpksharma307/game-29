@@ -26,7 +26,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 ### 0. Workspace
 
 - Install Node 24 and pin it for the project.
-- Add `.gitignore`, and decide whether the IDE's `.idea` files belong in Git.
+- Add `.gitignore`. The IDE's `.idea` files stay out of Git (decided 2026-12-16).
 - Add `AGENTS.md` with the working rules from development-plan.md, and a `CLAUDE.md` that points to it.
 - Confirm the proposed rule defaults in mission.md.
 
@@ -52,7 +52,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 **Rules:** BID-1 to BID-6, TRUMP-1, TRUMP-2, TRUMP-4, MSG-5, MSG-6.
 
-**Confirm first:** TRUMP-1 (may the bidder choose a suit they do not hold?).
+**Confirmed 2026-12-16:** TRUMP-1. The bidder may choose a suit they do not hold.
 
 **Accept when:** the EX-13 auction ends with East at 20, and three opening passes force the dealer to take the minimum bid.
 
@@ -60,7 +60,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 **Rules:** PLAY-1 to PLAY-5, REVEAL-1 to REVEAL-4, TRICK-1 to TRICK-5, MSG-1 to MSG-4, EX-1 to EX-6.
 
-**Confirm first:** PLAY-2 (may the bidder lead trump while it is hidden?).
+**Confirmed 2026-12-16:** PLAY-2. The bidder may lead trump while it is hidden.
 
 **Accept when:** all six trick examples pass, and every illegal play returns its message ID without changing the state.
 
@@ -68,7 +68,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 **Rules:** PAIR-1 to PAIR-6, SCORE-1 to SCORE-4, DEAL-2, MATCH-1 to MATCH-4, EX-7 to EX-13, INV-2, INV-4.
 
-**Confirm first:** SCORE-1 (always play all eight tricks?) and DEAL-2 (same dealer after a cancelled deal?).
+**Confirmed 2026-12-16:** SCORE-1, all eight tricks are always played, and DEAL-2, the same dealer deals again after a cancelled deal.
 
 **Accept when:** EX-13 replays from deal to score with every value in rules.md, and a match ends at exactly +6 or -6.
 

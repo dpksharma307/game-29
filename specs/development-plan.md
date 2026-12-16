@@ -11,8 +11,8 @@ The idea in short: you decide what and why in written specs, the agent works out
 | Course chapter | What it teaches | For 29 | Status |
 |---|---|---|---|
 | 1-5 ([0:00](https://www.youtube.com/watch?v=hy8UstR2NEg)) | Why specs, and the overall workflow | This file | Read |
-| 6 ([12:20](https://www.youtube.com/watch?v=hy8UstR2NEg&t=740s)) | Set up the IDE, agent and Git | Roadmap phase 0 | Git done, rest next |
-| 7 ([14:50](https://www.youtube.com/watch?v=hy8UstR2NEg&t=890s)) | Write the constitution: mission, tech stack, roadmap | The same three files, plus rules.md | Drafted; roadmap needs your review |
+| 6 ([12:20](https://www.youtube.com/watch?v=hy8UstR2NEg&t=740s)) | Set up the IDE, agent and Git | Roadmap phase 0 | Done on its branch, waiting for your review |
+| 7 ([14:50](https://www.youtube.com/watch?v=hy8UstR2NEg&t=890s)) | Write the constitution: mission, tech stack, roadmap | The same three files, plus rules.md | Drafted; rule decisions confirmed 2026-12-16 |
 | 8 ([20:15](https://www.youtube.com/watch?v=hy8UstR2NEg&t=1215s)) | Specify one feature | Step 2 below, every phase | |
 | 9 ([23:16](https://www.youtube.com/watch?v=hy8UstR2NEg&t=1396s)) | Implement it | Step 3 below, every phase | |
 | 10 ([25:20](https://www.youtube.com/watch?v=hy8UstR2NEg&t=1520s)) | Validate and merge | Step 4 below, every phase | |
@@ -21,7 +21,7 @@ The idea in short: you decide what and why in written specs, the agent works out
 | 13 ([42:46](https://www.youtube.com/watch?v=hy8UstR2NEg&t=2566s)) | Build an MVP to test the specs | End of phase 8 | |
 | 14 ([45:52](https://www.youtube.com/watch?v=hy8UstR2NEg&t=2752s)) | Add specs to an existing codebase | Not needed: this project is new | Skip |
 | 15 ([50:04](https://www.youtube.com/watch?v=hy8UstR2NEg&t=3004s)) | Turn repeated prompts into skills | After phase 2 | |
-| 16 ([57:01](https://www.youtube.com/watch?v=hy8UstR2NEg&t=3421s)) | Keep the workflow independent of one agent | `AGENTS.md` in phase 0 | |
+| 16 ([57:01](https://www.youtube.com/watch?v=hy8UstR2NEg&t=3421s)) | Keep the workflow independent of one agent | `AGENTS.md` in phase 0 | Written |
 
 ### Where this plan differs from the course
 

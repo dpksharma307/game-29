@@ -1,0 +1,40 @@
+# Working on 29
+
+29 is a digital version of the Indian partnership trick-taking card game. The first release is a web app for one human and three bots. It has no server.
+
+## Read first
+
+| File | Use it for |
+|---|---|
+| [specs/mission.md](specs/mission.md) | What we are building, for whom, and what is out of scope |
+| [specs/rules.md](specs/rules.md) | Exactly how the game plays. This is the authority on rules |
+| [specs/tech-stack.md](specs/tech-stack.md) | Tools, versions, architecture and folder limits |
+| [specs/roadmap.md](specs/roadmap.md) | Phases in order. The next phase is the first one not ticked |
+| [specs/development-plan.md](specs/development-plan.md) | The workflow for each phase |
+
+Each phase has its own spec in `specs/features/NN-name/`.
+
+## How to work
+
+1. Do one roadmap phase at a time, on its own branch.
+2. Write `requirements.md`, `plan.md` and `validation.md` before any code. Ask the user about decisions the specs leave open.
+3. Some phases have a "Confirm first" or "Decide first" line. Settle it before starting.
+4. If a spec is wrong or unclear, stop and ask. Do not guess.
+5. When behavior changes, change the spec and the code together.
+6. Run every check before saying a phase is done, and report failures as they are.
+7. Tick the phase in the roadmap when the user accepts it. Never merge to `main` without the user's approval.
+8. Put new ideas in `specs/backlog/` as short notes. Do not add them to the current phase.
+
+## Rules that always apply
+
+- **The rules spec wins.** If code and `rules.md` disagree, one of them is a bug. Do not settle it silently in code.
+- **Name the rule.** Every rule test has the rule ID in its name, such as `PLAY-3`. IDs are permanent and never reused.
+- **Hidden means hidden.** Bots and the interface get one seat's view, never the full state.
+- **The engine is pure.** No browser, clock, storage or random numbers in `src/engine`, and state is never changed in place.
+- **The interface contains no rules.** It asks the engine what is legal.
+- **Shuffles are fair.** Nothing about the score, settings or players may affect them.
+- **React and React DOM are the only libraries shipped to players.** Another one needs a reason in `tech-stack.md`.
+
+## Setup
+
+Use Node 24 (see `.nvmrc`). Check with `node -v`.

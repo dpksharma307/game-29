@@ -4,7 +4,7 @@ Status: draft, 2026-12-16. Follows [mission.md](mission.md).
 
 This file is the authority on how the game plays. Each rule has a permanent ID, such as `PLAY-3`, and every rule needs at least one test that names its ID. If a rule is dropped, its ID is not reused.
 
-Rules marked † are my decisions, because the references are silent, unclear or split on the point and mission.md did not settle it. They are collected under [Decisions to confirm](#decisions-to-confirm).
+Where the references are silent, unclear or split, the choice made is listed under [Confirmed decisions](#confirmed-decisions).
 
 ## Terms
 
@@ -47,7 +47,7 @@ Settings are chosen before a match and fixed until it ends.
 ## Dealing
 
 - **DEAL-1.** The first dealer of a match is chosen at random.
-- **DEAL-2.** After a scored deal, the next player becomes dealer. After a cancelled deal, the same player deals again. †
+- **DEAL-2.** After a scored deal, the next player becomes dealer. After a cancelled deal, the same player deals again.
 - **DEAL-3.** Every deal uses a fresh, uniformly random shuffle of all 32 cards. Nothing about the score, the settings or who is human affects it.
 - **DEAL-4.** Each player gets four cards before the auction and four more after trump is chosen, starting with the player next to the dealer.
 - **DEAL-5.** A deal is never cancelled because of the cards a player receives.
@@ -63,7 +63,7 @@ Settings are chosen before a match and fixed until it ends.
 
 ## Choosing trump
 
-- **TRUMP-1.** The bidder picks one of the four suits after seeing only their first four cards. They may pick a suit they do not hold. †
+- **TRUMP-1.** The bidder picks one of the four suits after seeing only their first four cards. They may pick a suit they do not hold.
 - **TRUMP-2.** The choice cannot be changed.
 - **TRUMP-3.** Until trump is revealed, only the bidder knows the suit. Other players, including the bidder's partner and every bot, know only that it has been chosen.
 - **TRUMP-4.** No card is set aside. The bidder plays from a full hand of eight.
@@ -71,7 +71,7 @@ Settings are chosen before a match and fixed until it ends.
 ## Playing tricks
 
 - **PLAY-1.** The player next to the dealer leads the first trick. After that, the winner of each trick leads the next.
-- **PLAY-2.** The leader may play any card. The bidder may lead trump even while it is hidden. †
+- **PLAY-2.** The leader may play any card. The bidder may lead trump even while it is hidden.
 - **PLAY-3.** Every other player must follow the suit led if they can.
 - **PLAY-4.** A void player may play any card, unless `REVEAL-3` applies. They never have to play trump otherwise, or beat a trump already played.
 - **PLAY-5.** Each player plays one card per trick. The trick ends after four cards.
@@ -104,7 +104,7 @@ Settings are chosen before a match and fixed until it ends.
 
 ## Scoring a deal
 
-- **SCORE-1.** All eight tricks are played, even if the result is already certain. †
+- **SCORE-1.** All eight tricks are played, even if the result is already certain.
 - **SCORE-2.** If trump was never revealed, the deal is cancelled and no game points change.
 - **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target, and loses 1 if they are below.
 - **SCORE-4.** The defenders' game points do not change.
@@ -206,13 +206,6 @@ Confirmed on 2026-12-16 as matching how the game is played at home.
 | TRICK-1 | A trump discarded before the request in the same trick has no power | It counts once trump is revealed |
 | BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
 | DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
-
-## Decisions to confirm
-
-Check these against how you play at home.
-
-| Rule | My choice | Main alternative |
-|---|---|---|
 | DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |
 | TRUMP-1 | The bidder may choose a suit they do not hold | They must hold at least one card of it |
 | PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |

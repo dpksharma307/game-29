@@ -42,7 +42,7 @@ Current on 2026-12-16. npm resolved this set together without dependency conflic
 
 Two versions are held back on purpose:
 
-- **Node.js 24, not 25.** Vitest 5 supports Node 22, 24 and 26 or later. This Mac has 25.2.1, so Node 24 must be installed before development starts.
+- **Node.js 24, not 25.** Vitest 5 supports Node 22, 24 and 26 or later. `.nvmrc` pins the project to 24.
 - **TypeScript 6.0, not 7.0.** typescript-eslint supports only versions below 6.1. Move to 7 when it does.
 
 ## Architecture

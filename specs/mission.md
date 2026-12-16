@@ -32,9 +32,9 @@ The sources agree on these points, apart from the differences listed in the next
 
 ## Where the rules differ
 
-The proposed defaults below will be settled in the rules spec. Each row should become a table setting or a recorded decision.
+The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states them exactly.
 
-| Rule | What the sources say | Default **(proposed)** |
+| Rule | What the sources say | Default |
 |---|---|---|
 | Minimum bid | 15 or 16 | 16 |
 | Maximum bid | 28, or 29 with the last-trick point | 28 |
@@ -91,8 +91,7 @@ The proposed defaults below will be settled in the rules spec. Each row should b
 
 ## Open questions
 
-1. Which region's or family's rules should be the default? The table above is a compromise between sources.
-2. Is this a personal project or a public release?
+1. Is this a personal project or a public release?
 
 ## Next specs
 
