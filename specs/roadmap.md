@@ -18,9 +18,9 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 7. First playable | You can play a match against random bots | [x] |
 | 8. Strategic bots | **MVP:** a match worth playing | [x] |
 | 8b. House rules | Joker, losing 2 points, score shown with sixes, last trick | [x] |
-| 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
-| 10. Polish | Good on phones, by keyboard and with a screen reader | [ ] |
-| 11. Release | The finished game at a web address or on your own machine | [ ] |
+| 9. Settings, help and saving | House rules, clear explanations, resume after reload | [x] |
+| 10. Polish | Good on phones, by keyboard and with a screen reader | [x] |
+| 11. Release | The finished game at a web address or on your own machine | [x] |
 
 ## Phases
 
