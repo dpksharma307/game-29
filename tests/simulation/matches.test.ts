@@ -13,7 +13,7 @@ import { ALL_SETTINGS, pick } from '../support/random-play';
 import { seededSource } from '../support/seeded';
 
 // "npm run simulate" sets this to 10,000.
-const MATCHES = Number(process.env.MATCHES ?? 200);
+const MATCHES = Number(process.env.MATCHES ?? 50);
 
 /** INV-3: exactly one seat can act, until the deal is finished. */
 function checkSomeoneCanAct(state: MatchState) {

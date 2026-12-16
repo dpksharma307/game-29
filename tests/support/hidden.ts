@@ -37,19 +37,19 @@ export function scrambleHidden(state: MatchState, seat: Seat, random: RandomSour
 export function checkViewHidesSecrets(state: MatchState, view: SeatView): void {
   const { deal } = state;
   if (!deal) return;
-  const text = JSON.stringify(view);
+  // Every piece of text in the view, such as "10♠".
+  const seen = new Set(JSON.stringify(view).split('"'));
   const hidden = [
     ...SEATS.filter((seat) => seat !== view.seat).flatMap((seat) => deal.hands[seat]),
     ...deal.undealt,
   ];
-  // Quotes keep "10♠" from matching inside another word.
-  const leaked = hidden.filter((card) => text.includes(`"${card}"`));
+  const leaked = hidden.filter((card) => seen.has(card));
   if (leaked.length > 0) throw new Error(`INV-5 broken. ${view.seat} can see ${leaked.join(' ')}.`);
 
   const { stage } = deal;
   if (stage.name !== 'playing' && stage.name !== 'finished') return;
   if (stage.trumpRevealed || stage.bidder === view.seat) return;
-  if (SUITS.some((suit) => text.includes(`"${suit}"`))) {
+  if (SUITS.some((suit) => seen.has(suit))) {
     throw new Error(`INV-5 broken. ${view.seat} can see the trump suit.`);
   }
 }

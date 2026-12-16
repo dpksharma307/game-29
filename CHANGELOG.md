@@ -2,6 +2,13 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 6: Views, runner and simulation
+
+- Each seat gets its own view of the game, without hidden cards or a trump it may not know.
+- Bots that play random legal moves, and a runner that plays whole matches.
+- `npm run simulate` plays 10,000 matches and checks every invariant after every action.
+- `npm run check` now fails if any rule in `rules.md` has no passing test.
+
 ## Phase 5: Pair, scoring and match
 
 - A player holding the K and Q of trump may declare them after their team wins a trick, which moves the target.

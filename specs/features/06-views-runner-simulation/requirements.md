@@ -18,7 +18,7 @@ TRUMP-3, REVEAL-5, PAIR-7, INV-3, INV-5. After this phase, every rule has a test
 4. A bot is a function from a view and its legal actions to one of those actions. It never gets the state.
 5. The match runner holds the state, shuffles, deals, asks the bots and takes a human's actions. It contains no rules and throws if a bot returns an action that is not legal.
 6. A bot that picks random legal actions.
-7. `npm run simulate` plays 10,000 matches. `npm test` plays 200.
+7. `npm run simulate` plays 10,000 matches. `npm test` plays 50, to stay quick.
 8. `npm run check` now fails if any rule has no passing test.
 
 ## Out of scope

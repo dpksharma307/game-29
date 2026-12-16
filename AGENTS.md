@@ -53,5 +53,6 @@ npx playwright install chromium
 | `npm run typecheck` | Types |
 | `npm run lint` | Lint, including the folder limits |
 | `npm test` | Engine, bot, simulation and tool tests |
-| `npm run rules` | Lists rules with no passing test. Run `npm test` first |
+| `npm run rules` | Lists rules with no passing test. Run `npm test` first. In `npm run check`, a gap is a failure |
+| `npm run simulate` | Plays 10,000 full matches, in about 20 minutes. Not part of `check` |
 | `npm run test:browser` | Builds the app and tests it in a browser |
