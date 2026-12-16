@@ -1,10 +1,13 @@
 import type { Action, GameEvent, Refusal } from './actions';
 import { legalAuctionActions, openAuction, pass, placeBid } from './auction';
-import { DECK, SUITS, type Card } from './cards';
+import { DECK, SUITS, type Card, type Suit } from './cards';
+import { pairHolder, targetAfterPair } from './pair';
 import { askForTrump, legalPlayActions, playCard } from './play';
+import { finishDeal, matchWinner } from './scoring';
 import { nextSeat, type Direction, type Seat } from './seats';
 import type { Settings } from './settings';
-import type { Deal, MatchState } from './state';
+import type { ChoosingTrump, Deal, MatchState, Playing } from './state';
+import { TRICKS_PER_DEAL } from './tricks';
 
 export type ActionResult =
   | { readonly ok: true; readonly state: MatchState; readonly events: readonly GameEvent[] }
@@ -14,7 +17,7 @@ export function newMatch(settings: Settings, firstDealer: Seat): MatchState {
   return {
     settings: { ...settings },
     dealer: firstDealer,
-    gamePoints: { 'south-north': 0, 'east-west': 0 },
+    gamePoints: { 'south-north': 0, 'east-west': 0 }, // MATCH-1
     deal: null,
   };
 }
@@ -24,29 +27,42 @@ export function startDeal(state: MatchState, deck: readonly Card[]): MatchState 
   if (deck.length !== DECK.length || !DECK.every((card) => deck.includes(card))) {
     throw new Error('A deal needs a deck of exactly the 32 different cards.');
   }
-  const { dealer, settings } = state;
+  if (matchWinner(state.gamePoints)) throw new Error('The match is over.');
+  const { settings } = state;
+  const dealer = nextDealer(state);
   const cards = dealPackets(
     { hands: { south: [], east: [], north: [], west: [] }, undealt: deck },
     dealer,
     settings.direction,
   );
-  return { ...state, deal: { ...cards, stage: openAuction(dealer, settings) } };
+  return { ...state, dealer, deal: { ...cards, stage: openAuction(dealer, settings) } };
+}
+
+/** DEAL-2 */
+function nextDealer({ deal, dealer, settings }: MatchState): Seat {
+  if (!deal) return dealer;
+  if (deal.stage.name !== 'finished') throw new Error('The current deal is not finished.');
+  return deal.stage.outcome === 'cancelled' ? dealer : nextSeat(dealer, settings.direction);
 }
 
 /** Everything the seat may do now. Empty when it is not their turn. */
 export function legalActions(state: MatchState, seat: Seat): Action[] {
-  const stage = state.deal?.stage;
-  switch (stage?.name) {
+  if (!state.deal) return [];
+  const { hands, stage } = state.deal;
+  switch (stage.name) {
     case 'auction':
       return seat === stage.turn ? legalAuctionActions(stage, state.settings) : [];
     case 'choosing-trump':
       // Any suit, held or not (TRUMP-1).
       return seat === stage.bidder ? SUITS.map((suit) => ({ type: 'choose-trump', suit })) : [];
     case 'playing':
-      return seat === stage.turn && state.deal
-        ? legalPlayActions(stage, state.deal.hands[seat])
-        : [];
-    case undefined:
+      if (stage.pairOfferedTo) {
+        return seat === stage.pairOfferedTo
+          ? [{ type: 'declare-pair' }, { type: 'decline-pair' }]
+          : [];
+      }
+      return seat === stage.turn ? legalPlayActions(stage, hands[seat]) : [];
+    case 'finished':
       return [];
   }
 }
@@ -61,73 +77,104 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Acti
   if (!deal) throw new Error(`${seat} cannot ${action.type}: there is no deal.`);
   const { stage } = deal;
 
-  if (stage.name === 'auction' && seat === stage.turn && (action.type === 'bid' || action.type === 'pass')) {
-    const step =
-      action.type === 'bid'
-        ? placeBid(stage, action.bid, settings)
-        : pass(stage, dealer, settings);
-    if ('refusal' in step) return { ok: false, refusal: step.refusal };
-    return {
-      ok: true,
-      state: { ...state, deal: { ...deal, stage: step.stage } },
-      events: step.events,
-    };
+  if (stage.name === 'auction' && seat === stage.turn) {
+    if (action.type === 'bid') return toResult(state, deal, placeBid(stage, action.bid, settings));
+    if (action.type === 'pass') return toResult(state, deal, pass(stage, dealer, settings));
   }
 
-  if (
-    stage.name === 'choosing-trump' &&
-    seat === stage.bidder &&
-    action.type === 'choose-trump'
-  ) {
-    const { bidder, bid } = stage;
-    return {
-      ok: true,
-      state: {
-        ...state,
-        deal: {
-          ...dealPackets(deal, dealer, settings.direction),
-          stage: {
-            name: 'playing',
-            bidder,
-            bid,
-            trump: action.suit,
-            trumpRevealed: false,
-            turn: nextSeat(dealer, settings.direction), // PLAY-1
-            mustPlayTrump: false,
-            trick: [],
-            tricks: [],
-          },
-        },
-      },
-      // The suit stays secret, so the event does not name it (TRUMP-3).
-      events: [{ type: 'trump-chosen', seat }, { type: 'cards-dealt' }],
-    };
+  if (stage.name === 'choosing-trump' && seat === stage.bidder && action.type === 'choose-trump') {
+    return chooseTrump(state, deal, stage, action.suit);
   }
 
-  if (stage.name === 'playing' && seat === stage.turn) {
-    const hand = deal.hands[seat];
+  if (stage.name === 'playing' && stage.pairOfferedTo) {
+    if (seat === stage.pairOfferedTo) {
+      const answered = { ...stage, pairOfferedTo: null };
+      if (action.type === 'declare-pair') {
+        const target = targetAfterPair(stage, seat, settings);
+        return toResult(state, deal, {
+          stage: { ...answered, target, pairDeclaredBy: seat },
+          events: [{ type: 'pair-declared', seat, target }],
+        });
+      }
+      if (action.type === 'decline-pair') {
+        // No event: the others must not learn that there was a pair (PAIR-7).
+        return toResult(state, deal, { stage: answered, events: [] });
+      }
+    }
+  } else if (stage.name === 'playing' && seat === stage.turn) {
     if (action.type === 'ask-for-trump') {
-      const step = askForTrump(stage, hand);
-      if ('refusal' in step) return { ok: false, refusal: step.refusal };
-      return {
-        ok: true,
-        state: { ...state, deal: { ...deal, stage: step.stage } },
-        events: step.events,
-      };
+      return toResult(state, deal, askForTrump(stage, deal.hands[seat]));
     }
-    if (action.type === 'play') {
-      const step = playCard(stage, hand, action.card, settings);
-      if ('refusal' in step) return { ok: false, refusal: step.refusal };
-      const hands = { ...deal.hands, [seat]: hand.filter((card) => card !== action.card) };
-      return {
-        ok: true,
-        state: { ...state, deal: { ...deal, hands, stage: step.stage } },
-        events: step.events,
-      };
-    }
+    if (action.type === 'play') return play(state, deal, stage, action.card);
   }
 
   throw new Error(`${seat} cannot ${action.type} now (stage: ${stage.name}).`);
+}
+
+type Step =
+  | { readonly stage: Deal['stage']; readonly events: readonly GameEvent[] }
+  | { readonly refusal: Refusal };
+
+function toResult(state: MatchState, deal: Deal, step: Step): ActionResult {
+  if ('refusal' in step) return { ok: false, refusal: step.refusal };
+  return {
+    ok: true,
+    state: { ...state, deal: { ...deal, stage: step.stage } },
+    events: step.events,
+  };
+}
+
+/** Sets trump, which also deals the second four cards (DEAL-4). */
+function chooseTrump(
+  state: MatchState,
+  deal: Deal,
+  { bidder, bid }: ChoosingTrump,
+  trump: Suit,
+): ActionResult {
+  const { dealer, settings } = state;
+  const stage: Playing = {
+    name: 'playing',
+    bidder,
+    bid,
+    target: bid,
+    trump,
+    trumpRevealed: false,
+    pairDeclaredBy: null,
+    turn: nextSeat(dealer, settings.direction), // PLAY-1
+    mustPlayTrump: false,
+    pairOfferedTo: null,
+    trick: [],
+    tricks: [],
+  };
+  return {
+    ok: true,
+    state: { ...state, deal: { ...dealPackets(deal, dealer, settings.direction), stage } },
+    // The suit stays secret, so the event does not name it (TRUMP-3).
+    events: [{ type: 'trump-chosen', seat: bidder }, { type: 'cards-dealt' }],
+  };
+}
+
+function play(state: MatchState, deal: Deal, stage: Playing, card: Card): ActionResult {
+  const seat = stage.turn;
+  const step = playCard(stage, deal.hands[seat], card, state.settings);
+  if ('refusal' in step) return { ok: false, refusal: step.refusal };
+
+  const hands = { ...deal.hands, [seat]: deal.hands[seat].filter((held) => held !== card) };
+  const trickEnded = step.stage.trick.length === 0;
+  if (trickEnded && step.stage.tricks.length === TRICKS_PER_DEAL) {
+    const end = finishDeal(step.stage, state.gamePoints, state.settings); // SCORE-1
+    return {
+      ok: true,
+      state: { ...state, gamePoints: end.gamePoints, deal: { ...deal, hands, stage: end.stage } },
+      events: [...step.events, ...end.events],
+    };
+  }
+  const pairOfferedTo = trickEnded ? pairHolder(step.stage, hands, step.stage.turn) : null;
+  return {
+    ok: true,
+    state: { ...state, deal: { ...deal, hands, stage: { ...step.stage, pairOfferedTo } } },
+    events: step.events,
+  };
 }
 
 type Cards = Pick<Deal, 'hands' | 'undealt'>;

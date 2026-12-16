@@ -9,6 +9,7 @@ import {
   act,
   dealOf,
   finishAuction,
+  finishedOf,
   move,
   playingOf,
   position,
@@ -252,7 +253,10 @@ test.each([
   const end = applyAction(beforeLastCard, 'south', { type: 'play', card: 'Q♦' });
   if (!end.ok) throw new Error('refused');
   expect(end.events).toContainEqual({ type: 'trick-won', seat: 'east', points: lastPoints });
-  expect(points(end.state)).toEqual({ 'south-north': 11, 'east-west': total });
+  expect(pointsTaken(finishedOf(end.state).tricks, end.state.settings)).toEqual({
+    'south-north': 11,
+    'east-west': total,
+  });
 });
 
 test('a card the player does not hold is an error', () => {

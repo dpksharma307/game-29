@@ -33,25 +33,41 @@ export interface Trick {
   readonly winner: Seat;
 }
 
-export interface Playing {
-  readonly name: 'playing';
+/** What is known about a deal once play has started. */
+interface Contract {
   readonly bidder: Seat;
   readonly bid: number;
+  /** The points the bidding team needs. It starts as the bid, and a pair can change it. */
+  readonly target: number;
   readonly trump: Suit;
   readonly trumpRevealed: boolean;
+  readonly pairDeclaredBy: Seat | null;
+  readonly tricks: readonly Trick[];
+}
+
+export interface Playing extends Contract {
+  readonly name: 'playing';
   readonly turn: Seat;
   /** The player whose turn it is has just asked for trump (REVEAL-3). */
   readonly mustPlayTrump: boolean;
+  /** A player who must first declare or decline a pair. Secret: only they may know (PAIR-7). */
+  readonly pairOfferedTo: Seat | null;
   /** The cards of the current trick, in the order played. */
   readonly trick: readonly PlayedCard[];
-  readonly tricks: readonly Trick[];
+}
+
+export type Outcome = 'made' | 'failed' | 'cancelled';
+
+export interface Finished extends Contract {
+  readonly name: 'finished';
+  readonly outcome: Outcome;
 }
 
 export interface Deal {
   readonly hands: Readonly<Record<Seat, readonly Card[]>>;
   /** The cards still to be dealt, in order. */
   readonly undealt: readonly Card[];
-  readonly stage: Auction | ChoosingTrump | Playing;
+  readonly stage: Auction | ChoosingTrump | Playing | Finished;
 }
 
 /** Everything about a match, including hidden cards. Never give it to a bot or the interface. */

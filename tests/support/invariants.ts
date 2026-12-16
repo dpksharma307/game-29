@@ -1,12 +1,16 @@
 import { DECK } from '../../src/engine/cards';
-import type { Deal } from '../../src/engine/state';
+import { maximumBid } from '../../src/engine/settings';
+import type { Deal, MatchState } from '../../src/engine/state';
 
 /** INV-1: throws unless the deal holds each of the 32 cards exactly once. */
 export function checkAllCardsPresent(deal: Deal): void {
   const { stage } = deal;
   const played =
-    stage.name === 'playing'
-      ? [...stage.tricks.flatMap((trick) => trick.cards), ...stage.trick].map(({ card }) => card)
+    stage.name === 'playing' || stage.name === 'finished'
+      ? [
+          ...stage.tricks.flatMap((trick) => trick.cards),
+          ...(stage.name === 'playing' ? stage.trick : []),
+        ].map(({ card }) => card)
       : [];
   const cards = [...Object.values(deal.hands).flat(), ...deal.undealt, ...played];
   const missing = DECK.filter((card) => !cards.includes(card));
@@ -15,5 +19,14 @@ export function checkAllCardsPresent(deal: Deal): void {
     throw new Error(
       `INV-1 broken. Missing: ${missing.join(' ') || 'none'}. Repeated: ${repeated.join(' ') || 'none'}.`,
     );
+  }
+}
+
+/** INV-4: throws if the target is outside the minimum and maximum bid. */
+export function checkTarget({ deal, settings }: MatchState): void {
+  if (deal?.stage.name !== 'playing' && deal?.stage.name !== 'finished') return;
+  const { target } = deal.stage;
+  if (target < settings.minimumBid || target > maximumBid(settings)) {
+    throw new Error(`INV-4 broken. The target is ${String(target)}.`);
   }
 }

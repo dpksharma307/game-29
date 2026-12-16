@@ -23,6 +23,8 @@ const CANDIDATES: readonly Action[] = [
   ...Array.from({ length: 32 }, (_, bid): Action => ({ type: 'bid', bid })),
   ...(['♠', '♥', '♦', '♣'] as const).map((suit): Action => ({ type: 'choose-trump', suit })),
   { type: 'ask-for-trump' },
+  { type: 'declare-pair' },
+  { type: 'decline-pair' },
   ...DECK.map((card): Action => ({ type: 'play', card })),
 ];
 

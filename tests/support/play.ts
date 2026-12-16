@@ -3,7 +3,7 @@ import type { Card, Suit } from '../../src/engine/cards';
 import { applyAction, legalActions, newMatch } from '../../src/engine/match';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
-import type { Deal, MatchState, Playing } from '../../src/engine/state';
+import type { Deal, Finished, MatchState, Playing } from '../../src/engine/state';
 import { deepFreeze } from './freeze';
 
 export const cards = (text: string) => text.split(' ') as Card[];
@@ -64,6 +64,12 @@ export function playingOf(state: MatchState): Playing {
   return stage;
 }
 
+export function finishedOf(state: MatchState): Finished {
+  const { stage } = dealOf(state);
+  if (stage.name !== 'finished') throw new Error(`The stage is ${stage.name}`);
+  return stage;
+}
+
 interface Position {
   hands: Partial<Record<Seat, string>>;
   trump: Suit;
@@ -83,6 +89,9 @@ export function position({ hands, trump, settings, stage }: Position): MatchStat
         name: 'playing',
         bidder: 'south',
         bid: 16,
+        target: stage?.bid ?? 16,
+        pairDeclaredBy: null,
+        pairOfferedTo: null,
         trump,
         trumpRevealed: false,
         turn: 'south',
@@ -100,15 +109,33 @@ export function move(state: MatchState, ...moves: string[]): MatchState {
   return moves.reduce((current, text) => {
     const [seat, what] = text.split(' ') as [Seat, string];
     const action: Action =
-      what === 'ask' ? { type: 'ask-for-trump' } : { type: 'play', card: what as Card };
+      what === 'ask'
+        ? { type: 'ask-for-trump' }
+        : what === 'declare'
+          ? { type: 'declare-pair' }
+          : what === 'decline'
+            ? { type: 'decline-pair' }
+            : { type: 'play', card: what as Card };
     return deepFreeze(act(current, seat, action));
   }, state);
+}
+
+/** Plays to the end of the deal without ever asking for trump, so the deal is cancelled. */
+export function finishQuietly(state: MatchState): MatchState {
+  let current = state;
+  while (dealOf(current).stage.name !== 'finished') {
+    const seat = seatToAct(current);
+    const card = legalActions(current, seat).find((action) => action.type === 'play');
+    if (!card) throw new Error('No card to play');
+    current = act(current, seat, card);
+  }
+  return current;
 }
 
 /** The moves of the complete deal in rules.md, one line per trick. */
 export const WRITTEN_TRICKS = [
   ['east 8♥', 'north A♥', 'west Q♥', 'south 9♥'],
-  ['south J♥', 'east K♥', 'north 10♥', 'west ask', 'west 8♠'],
+  ['south J♥', 'east K♥', 'north 10♥', 'west ask', 'west 8♠', 'east declare'],
   ['west J♣', 'south 9♣', 'east A♣', 'north 10♣'],
   ['west 7♣', 'south 10♠', 'east J♠', 'north 7♥'],
   ['east Q♠', 'north A♠', 'west 8♣', 'south 7♠'],
