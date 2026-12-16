@@ -2,6 +2,13 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 3: Auction and trump
+
+- The engine runs a full auction, refuses bids that are too low or too high with the right message, and finds the bidder.
+- The bidder chooses trump in secret, and everyone then gets their second four cards.
+- The engine lists what a player may do, and carries out each action or explains why not.
+- Nothing changes on the screen yet.
+
 ## Phase 2: Cards and dealing
 
 - The engine knows the 32 cards, their rank and points, the seats and teams, and the match settings.

@@ -1,5 +1,5 @@
 import { DECK } from '../../src/engine/cards';
-import type { Deal } from '../../src/engine/match';
+import type { Deal } from '../../src/engine/state';
 
 /** INV-1: throws unless the deal holds each of the 32 cards exactly once. */
 export function checkAllCardsPresent(deal: Deal): void {

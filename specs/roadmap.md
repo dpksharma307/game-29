@@ -52,8 +52,6 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 **Rules:** BID-1 to BID-6, TRUMP-1, TRUMP-2, TRUMP-4, MSG-5, MSG-6.
 
-**Left from phase 2:** test that the second four cards come only after trump is chosen (DEAL-4). The rule report already counts DEAL-4 as covered.
-
 **Confirmed 2026-12-16:** TRUMP-1. The bidder may choose a suit they do not hold.
 
 **Accept when:** the EX-13 auction ends with East at 20, and three opening passes force the dealer to take the minimum bid.

@@ -124,7 +124,8 @@ game-29/
   tests/
     engine/       one test or more per rule ID
     match/        shuffling, runner, saving
-    simulation/   full bot matches
+    simulation/   random auctions, later full bot matches
+    ui/           message wording
     browser/      Playwright
     support/      seeded shuffles, invariant checks and other test helpers
     tools/        tests of the scripts below
