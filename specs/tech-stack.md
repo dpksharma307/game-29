@@ -123,8 +123,10 @@ game-29/
     ui/           React components and styles
   tests/
     engine/       one test or more per rule ID
+    match/        shuffling, runner, saving
     simulation/   full bot matches
     browser/      Playwright
+    support/      seeded shuffles, invariant checks and other test helpers
     tools/        tests of the scripts below
   scripts/        folder limits rule, rule coverage report
 ```
