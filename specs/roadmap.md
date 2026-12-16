@@ -16,8 +16,8 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 5. Pair, scoring and match | The full rules, from first deal to +6 or -6 | [x] |
 | 6. Views, runner and simulation | Thousands of complete matches with no human | [x] |
 | 7. First playable | You can play a match against random bots | [x] |
-| 8. Strategic bots | **MVP:** a match worth playing | [ ] |
-| 8b. House rules | Joker, losing 2 points, score shown with sixes, last trick | [ ] |
+| 8. Strategic bots | **MVP:** a match worth playing | [x] |
+| 8b. House rules | Joker, losing 2 points, score shown with sixes, last trick | [x] |
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [ ] |
 | 11. Release | The finished game at a web address or on your own machine | [ ] |
