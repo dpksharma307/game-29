@@ -1,0 +1,223 @@
+# Rules: 29
+
+Status: draft, 2026-12-16. Follows [mission.md](mission.md).
+
+This file is the authority on how the game plays. Each rule has a permanent ID, such as `PLAY-3`, and every rule needs at least one test that names its ID. If a rule is dropped, its ID is not reused.
+
+Rules marked † are my decisions, because the references are silent, unclear or split on the point and mission.md did not settle it. They are collected under [Decisions to confirm](#decisions-to-confirm).
+
+## Terms
+
+- **Bidder:** the player who wins the auction. The **bidding team** is the bidder and their partner; the other two are the **defenders**.
+- **Bid:** the number the bidder won the auction with. It never changes.
+- **Target:** the points the bidding team needs. It starts equal to the bid, and a pair can change it.
+- **Void:** holding no card of the suit that was led.
+- **Hidden / revealed:** whether only the bidder knows the trump suit, or everyone does.
+- **Card points** are won in tricks. **Game points** decide the match.
+
+## Settings
+
+Settings are chosen before a match and fixed until it ends.
+
+| ID | Setting | Values | Default |
+|---|---|---|---|
+| SET-1 | Minimum bid | 15, 16 | 16 |
+| SET-2 | Direction | counter-clockwise, clockwise | counter-clockwise |
+| SET-3 | Last-trick point | off, on | off |
+
+**SET-4.** The maximum bid is the total number of points in a deal: 28, or 29 with the last-trick point on.
+
+## Table and cards
+
+- **TABLE-1.** Four players sit at South, East, North and West. South and North are one team; East and West are the other. The human sits South.
+- **TABLE-2.** "Next player" means the next seat in the chosen direction. Counter-clockwise is S → E → N → W, so play passes to each player's right. Clockwise is S → W → N → E.
+- **CARD-1.** The deck has 32 cards: 7, 8, 9, 10, J, Q, K, A in ♠ ♥ ♦ ♣.
+- **CARD-2.** In every suit, the rank from high to low is J, 9, A, 10, K, Q, 8, 7.
+- **CARD-3.** J is worth 3 points, 9 is worth 2, A and 10 are worth 1 each, and K, Q, 8 and 7 are worth 0. The deck totals 28.
+
+## Order of a deal
+
+1. Shuffle and deal four cards each.
+2. Auction.
+3. The bidder chooses trump secretly.
+4. Deal four more cards each.
+5. Play eight tricks. Trump may be revealed and a pair declared along the way.
+6. Score the deal, or cancel it.
+
+## Dealing
+
+- **DEAL-1.** The first dealer of a match is chosen at random.
+- **DEAL-2.** After a scored deal, the next player becomes dealer. After a cancelled deal, the same player deals again. †
+- **DEAL-3.** Every deal uses a fresh, uniformly random shuffle of all 32 cards. Nothing about the score, the settings or who is human affects it.
+- **DEAL-4.** Each player gets four cards before the auction and four more after trump is chosen, starting with the player next to the dealer.
+- **DEAL-5.** A deal is never cancelled because of the cards a player receives.
+
+## Auction
+
+- **BID-1.** The player next to the dealer speaks first, and turns follow the direction of play.
+- **BID-2.** On their turn, a player either passes or bids a whole number that is higher than the current bid, at least the minimum, and at most the maximum. Skipping numbers is allowed.
+- **BID-3.** A player who passes is out of the auction for that deal.
+- **BID-4.** A player may outbid their own partner.
+- **BID-5.** If the first three players all pass, the dealer becomes the bidder at the minimum bid and cannot pass.
+- **BID-6.** Otherwise, the auction ends when three players have passed or someone bids the maximum. The highest bid wins.
+
+## Choosing trump
+
+- **TRUMP-1.** The bidder picks one of the four suits after seeing only their first four cards. They may pick a suit they do not hold. †
+- **TRUMP-2.** The choice cannot be changed.
+- **TRUMP-3.** Until trump is revealed, only the bidder knows the suit. Other players, including the bidder's partner and every bot, know only that it has been chosen.
+- **TRUMP-4.** No card is set aside. The bidder plays from a full hand of eight.
+
+## Playing tricks
+
+- **PLAY-1.** The player next to the dealer leads the first trick. After that, the winner of each trick leads the next.
+- **PLAY-2.** The leader may play any card. The bidder may lead trump even while it is hidden. †
+- **PLAY-3.** Every other player must follow the suit led if they can.
+- **PLAY-4.** A void player may play any card, unless `REVEAL-3` applies. They never have to play trump otherwise, or beat a trump already played.
+- **PLAY-5.** Each player plays one card per trick. The trick ends after four cards.
+
+## Revealing trump
+
+- **REVEAL-1.** While trump is hidden, a void player may ask for it on their turn, before playing a card. Asking is optional.
+- **REVEAL-2.** When a player asks, the suit is shown to everyone at once. It stays revealed for the rest of the deal, and the request cannot be taken back.
+- **REVEAL-3.** The player who asked must play a trump to that trick if they hold one. If not, they may play any card.
+- **REVEAL-4.** These rules also apply to the bidder. A void bidder may reveal trump and must then play one if able, or may discard without revealing it.
+- **REVEAL-5.** If a void player discards a card of the hidden trump suit without asking, the game must not hint that it is a trump.
+
+## Winning a trick
+
+- **TRICK-1.** A card has trump power only if it belongs to the trump suit and was played after trump was revealed. In the trick where trump is revealed, cards played before the request have no trump power.
+- **TRICK-2.** If any card in the trick has trump power, the highest-ranked of those cards wins.
+- **TRICK-3.** Otherwise, the highest-ranked card of the suit led wins.
+- **TRICK-4.** The winning team collects the points of all four cards.
+- **TRICK-5.** With the last-trick point on, the team that wins the eighth trick gets 1 extra point.
+
+## Pair (Royals)
+
+- **PAIR-1.** A pair is the K and Q of trump, both still in one player's hand.
+- **PAIR-2.** The holder may declare it when trump has been revealed and their team has just won a trick, before the next card is led. The trick in which trump was revealed counts.
+- **PAIR-3.** If the holder does not declare, they may do so after any later trick their team wins, as long as they still hold both cards. Declaring is optional.
+- **PAIR-4.** If the bidding team declares, the target drops by 4, but never below the minimum bid.
+- **PAIR-5.** If the defenders declare, the target rises by 4, but never above the maximum bid.
+- **PAIR-6.** A declaration is public. The K and Q stay in the hand and are played normally.
+- **PAIR-7.** The game offers the declaration only to the holder, and does not tell other players that it was available.
+
+## Scoring a deal
+
+- **SCORE-1.** All eight tricks are played, even if the result is already certain. †
+- **SCORE-2.** If trump was never revealed, the deal is cancelled and no game points change.
+- **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target, and loses 1 if they are below.
+- **SCORE-4.** The defenders' game points do not change.
+
+## Winning the match
+
+- **MATCH-1.** Both teams start at 0 game points.
+- **MATCH-2.** A team that reaches +6 wins the match.
+- **MATCH-3.** A team that reaches -6 loses the match.
+- **MATCH-4.** The match ends immediately in either case. Both cannot happen at once, because only one team's score changes per deal.
+
+## Messages for illegal actions
+
+| ID | Attempt | Message |
+|---|---|---|
+| MSG-1 | Playing off-suit while able to follow | "You must follow suit: you still have a ♥." (names the suit led) |
+| MSG-2 | Playing a non-trump after asking, while holding trump | "You asked for trump, so you must play a ♠." (names trump) |
+| MSG-3 | Asking for trump while able to follow | "You can ask for trump only when you cannot follow suit." |
+| MSG-4 | Asking for trump when leading | "You cannot ask for trump when you are leading the trick." |
+| MSG-5 | Bidding too low | "Your bid must be at least 19." (names the lowest legal bid) |
+| MSG-6 | Bidding too high | "The highest possible bid is 28." (names the maximum) |
+
+## Worked examples
+
+All examples use the default settings.
+
+### Who wins the trick
+
+Cards are in the order played. "(ask)" means that player asked for trump just before playing the card.
+
+| ID | Trump | State before the trick | Cards | Winner | Points | Rules |
+|---|---|---|---|---|---|---|
+| EX-1 | ♠ | hidden | S 10♥, E K♥, N A♥, W 8♥ | N | 2 | TRICK-3 |
+| EX-2 | ♠ | hidden | S A♥, E J♠, N 7♥, W K♥ | S | 4 | TRICK-1, REVEAL-5 |
+| EX-3 | ♠ | hidden | S J♥, E (ask) 7♠, N 9♥, W 8♥ | E | 5 | REVEAL-3, TRICK-2 |
+| EX-4 | ♠ | hidden | S A♥, E J♠, N (ask) 7♠, W 8♥ | N | 4 | TRICK-1 |
+| EX-5 | ♠ | revealed | S J♦, E 10♠, N 9♠, W 8♦ | N | 6 | TRICK-2 |
+| EX-6 | ♠ | hidden | S 9♥, E (ask) K♣, N 8♥, W 10♥ | S | 3 | REVEAL-3, TRICK-3 |
+
+In EX-4, East's J♠ has no power because it was played before North asked. In EX-6, East asked but holds no trump, so any card was allowed.
+
+### Targets after a pair
+
+| ID | Minimum bid | Bid | Pair declared by | Target |
+|---|---|---|---|---|
+| EX-7 | 16 | 21 | bidding team | 17 |
+| EX-8 | 16 | 18 | bidding team | 16 |
+| EX-9 | 16 | 16 | bidding team | 16 |
+| EX-10 | 16 | 20 | defenders | 24 |
+| EX-11 | 16 | 26 | defenders | 28 |
+| EX-12 | 15 | 18 | bidding team | 15 |
+
+### A complete deal (EX-13)
+
+South deals, so East bids and leads first. This example shows the rules, not the best play.
+
+| Seat | First four cards | Second four cards |
+|---|---|---|
+| E | 9♠ K♠ 8♥ J♠ | Q♠ K♥ 10♦ A♣ |
+| N | A♥ 10♥ J♦ A♠ | 8♦ 10♣ 7♥ K♦ |
+| W | 8♣ A♦ Q♣ 8♠ | K♣ Q♥ J♣ 7♣ |
+| S | 9♥ J♥ 7♠ 9♣ | Q♦ 7♦ 9♦ 10♠ |
+
+**Auction:** East 16, North 17, West passes, South 19, East 20, North passes, South passes. East is the bidder at 20 and secretly chooses ♠.
+
+| Trick | Cards in order | Winner | Points | What happened |
+|---|---|---|---|---|
+| 1 | E 8♥, N A♥, W Q♥, S 9♥ | S | 3 | Trump is still hidden |
+| 2 | S J♥, E K♥, N 10♥, W (ask) 8♠ | W | 4 | West is void and asks; ♠ is revealed, and West must play it |
+| 3 | W J♣, S 9♣, E A♣, N 10♣ | W | 7 | |
+| 4 | W 7♣, S 10♠, E J♠, N 7♥ | E | 4 | North is void but does not have to play A♠ |
+| 5 | E Q♠, N A♠, W 8♣, S 7♠ | N | 1 | |
+| 6 | N J♦, W A♦, S 9♦, E 10♦ | N | 7 | |
+| 7 | N 8♦, W Q♣, S 7♦, E 9♠ | E | 2 | |
+| 8 | E K♠, N K♦, W K♣, S Q♦ | E | 0 | |
+
+**Pair:** after trick 2, East holds K♠ and Q♠, trump is revealed, and East's partner has just won the trick. East declares, and the target drops from 20 to 16.
+
+**Result:** East and West take 17 points; North and South take 11. Since 17 is at least 16, East and West gain 1 game point. Without the pair they would have lost 1.
+
+## Checks that must always hold
+
+- **INV-1.** The four hands, the undealt cards and the played cards always add up to the same 32 cards, with none repeated.
+- **INV-2.** Card points total 28 at the end of every deal, or 29 with the last-trick point on.
+- **INV-3.** A player whose turn it is always has at least one legal action.
+- **INV-4.** The target always stays between the minimum and maximum bid.
+- **INV-5.** A player's view of the game never contains another player's hand, or a hidden trump suit they did not choose.
+
+## Not in the first release
+
+Double and redouble, single hand, seventh card, joker or no trump, "ditto" bids, the Bangladesh marriage limits, and cancelling a deal because of weak hands or defenders with no trump. Each needs its own rules here before it is built.
+
+## Confirmed decisions
+
+Confirmed on 2026-12-16 as matching how the game is played at home.
+
+| Rule | Decision | Alternative not used |
+|---|---|---|
+| TRICK-1 | A trump discarded before the request in the same trick has no power | It counts once trump is revealed |
+| BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
+| DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
+
+## Decisions to confirm
+
+Check these against how you play at home.
+
+| Rule | My choice | Main alternative |
+|---|---|---|
+| DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |
+| TRUMP-1 | The bidder may choose a suit they do not hold | They must hold at least one card of it |
+| PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |
+| SCORE-1 | All eight tricks are always played | Stop once the result is certain |
+
+## References
+
+The rules sources are listed in [mission.md](mission.md#references). [Pagat](https://www.pagat.com/jass/29.html) was the main source for variants. Asking for trump being optional, with a duty to then play one, follows [Z Level Labs](https://zlevellabs.com/29-card-game-rules/) and a variant on Pagat.

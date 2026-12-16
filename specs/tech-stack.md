@@ -1,0 +1,178 @@
+# Tech stack: 29
+
+Status: draft, 2026-12-16. Follows [mission.md](mission.md) and [rules.md](rules.md).
+
+**Decided:** the first release is a web app for one human and three bots. Everything else here is proposed.
+
+## Summary
+
+The game is a static website that runs entirely in the browser. It has no server, accounts or database. A rules engine with no knowledge of the screen decides everything, and the interface and the bots are both clients of it.
+
+| Part | Choice | Why |
+|---|---|---|
+| Language | TypeScript, strict mode | Cards, bids and game phases can be typed so that many mistakes fail at build time |
+| Interface | React | Well suited to a screen redrawn from game state |
+| Build and dev server | Vite | Little setup, and it outputs plain static files |
+| Styling | Plain CSS, with CSS Modules | Enough for one table screen and a few dialogs |
+| Cards | Drawn with HTML, CSS and SVG | Sharp at any size, with no card artwork to license |
+| Engine, bot and simulation tests | Vitest | Shares Vite's setup |
+| Browser tests | Playwright | Plays the real game at phone and desktop sizes |
+| Code checks | ESLint with typescript-eslint | Also enforces the layer boundaries below |
+| Storage | `localStorage` | Holds one saved match and the settings |
+| Hosting | Any static host | Chosen when mission.md says whether the game is public |
+
+React and React DOM are the only libraries shipped to players. Adding another needs a reason written here.
+
+## Versions
+
+Current on 2026-12-16. npm resolved this set together without dependency conflicts, but nothing has been built with it yet. The lockfile will hold the exact versions.
+
+| Tool | Version |
+|---|---|
+| Node.js | 24 |
+| TypeScript | 6.0.3 |
+| React, React DOM | 19.3.1 |
+| Vite | 8.4.4 |
+| @vitejs/plugin-react | 6.3.1 |
+| Vitest | 5.1.2 |
+| Playwright | 1.66.0 |
+| ESLint | 10.17.0 |
+| typescript-eslint | 8.76.0 |
+| eslint-plugin-react-hooks | 7.1.1 |
+
+Two versions are held back on purpose:
+
+- **Node.js 24, not 25.** Vitest 5 supports Node 22, 24 and 26 or later. This Mac has 25.2.1, so Node 24 must be installed before development starts.
+- **TypeScript 6.0, not 7.0.** typescript-eslint supports only versions below 6.1. Move to 7 when it does.
+
+## Architecture
+
+```text
+            actions                     actions
+  UI  ------------------>  Match  <------------------  Bots
+  ^                       runner                        ^
+  |                         |                           |
+  |    South's view         |        one seat's view    |
+  +-------------------------+---------------------------+
+                            |
+                            v
+                      Rules engine
+                (full state, never shared)
+```
+
+### Rules engine
+
+The engine is plain functions over plain data. It does not use the browser, the clock, storage or random numbers.
+
+| Function | Purpose |
+|---|---|
+| `newMatch(settings, firstDealer)` | Creates the starting state |
+| `startDeal(state, deck)` | Starts a deal from an already shuffled deck |
+| `legalActions(state, seat)` | Lists everything that seat may do now |
+| `applyAction(state, seat, action)` | Returns the new state and events, or a message ID from rules.md |
+| `viewFor(state, seat)` | Returns only what that seat may know |
+
+- **Actions:** bid, pass, choose trump, ask for trump, play a card, declare a pair, and decline a pair.
+- **Events:** facts such as "trump revealed" or "trick won". The interface uses them for animation and explanations.
+- State is never changed in place. Each action produces a new state, which makes saving, replaying and testing simple.
+
+Asking for trump and playing the card are separate actions, because the player sees the suit before choosing a card (`REVEAL-2`, `REVEAL-3`).
+
+### Match runner
+
+The runner holds the full state, shuffles, asks each bot for its action, waits for the human, and saves. It also sets the pace, so bot moves can be followed. It contains no rules.
+
+### Bots
+
+A bot is a function that takes one seat's view and its legal actions, and returns one of those actions. It never receives the full state, so it cannot cheat by accident (`INV-5`).
+
+The first bots use hand-written strategy. They do not use an AI service, which would need a server, a network connection and a cost per game. If they prove too weak, the next step is to simulate possible hidden hands in a Web Worker, so the screen stays responsive.
+
+### Interface
+
+The interface draws South's view and sends actions. It asks the engine what is legal and never works it out itself. Illegal moves show the matching message from rules.md.
+
+## Shuffling
+
+- Shuffles use Fisher-Yates with `crypto.getRandomValues`, and discard out-of-range values so that every position is equally likely (`DEAL-3`).
+- The first dealer is chosen with the same random source (`DEAL-1`).
+- Tests and simulations use a seeded generator, so a failure can be repeated.
+- Each saved match records its decks and actions, so a bug can be replayed exactly.
+
+## Hidden information
+
+Views keep hidden cards away from the interface and bots. Because the whole game runs on the player's device, someone using browser developer tools could still find them in memory or in the saved match. That is acceptable for solo play, where they would only spoil their own game.
+
+It is not acceptable online. When online tables are built, the engine and full state must move to a server that sends each player only their own view.
+
+## Saving
+
+- The match is saved after every action, and reloading the page resumes it.
+- Saved data has a version number. If a saved match cannot be read, the game says so and offers a new one.
+- Nothing leaves the device. There is no tracking and there are no ads.
+
+## Folder layout
+
+```text
+game-29/
+  specs/          mission, rules, tech stack, roadmap
+  src/
+    engine/       rules, state, views
+    bots/         strategy
+    match/        runner, shuffling, saving
+    ui/           React components and styles
+  tests/
+    engine/       one test or more per rule ID
+    simulation/   full bot matches
+    browser/      Playwright
+```
+
+| Folder | May import from |
+|---|---|
+| `engine` | nothing else |
+| `bots` | `engine` types and card helpers |
+| `match` | `engine`, `bots` |
+| `ui` | `match`, `engine` types |
+
+ESLint fails the build if a folder breaks these limits. The engine is also compiled without browser types, so using the browser there is a type error.
+
+## Testing
+
+| Check | How |
+|---|---|
+| Every rule is tested | Test names include the rule ID. A script fails if any ID in rules.md has no test |
+| Worked examples | `EX-1` to `EX-13` run as tests |
+| Invariants | `INV-1` to `INV-5` are checked after every action in simulations |
+| No stuck games | 10,000 full bot matches, plus matches with random legal moves to reach unusual states |
+| Views leak nothing | Changing cards a seat cannot see must not change that seat's view |
+| Real play | Playwright finishes a match at phone and desktop sizes, and resumes one after a reload |
+
+Type checks, lint, engine tests and a short simulation run on every change. The 10,000-match run happens before a release.
+
+## Browsers and accessibility
+
+- Current versions of Chrome, Edge, Safari and Firefox, on phones and computers.
+- Playable from 360 px wide, by touch, mouse or keyboard.
+- Suits are always shown by symbol as well as color.
+- Turns, trump and trick results are announced to screen readers.
+- Animation respects the system's reduced-motion setting.
+
+## Considered and not chosen
+
+| Option | Reason |
+|---|---|
+| Game engine such as Phaser | Built for moving graphics. A card table is mostly layout and text, and HTML is easier to make accessible |
+| Next.js or another server framework | There is no server work to do |
+| Redux or a similar state library | The engine already manages state |
+| React Native or Flutter | Useful for app stores, which are not a first-release goal |
+| Plain JavaScript | Loses type checks on the rules, where mistakes matter most |
+
+## Later
+
+- Installing the game to a home screen and playing offline.
+- Packaging the web app for app stores.
+- A server for online tables, reusing the engine.
+
+## Open questions
+
+1. Where will it be hosted? This waits on whether it is personal or public.
