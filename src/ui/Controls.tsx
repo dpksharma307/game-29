@@ -16,7 +16,10 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
   return (
     <div className={styles.controls}>
       {prompt && <p className={styles.prompt}>{prompt}</p>}
-      <div className={view.deal?.stage.name === 'auction' ? styles.bids : styles.buttons}>
+      <div
+        className={view.deal?.stage.name === 'auction' ? styles.bids : styles.buttons}
+        data-many={actions.length > 14}
+      >
         {actions.map((action) => {
           const act = () => {
             onAct(action);
@@ -68,8 +71,34 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
               return null;
           }
         })}
+        {refusesToAsk(view, actions) && (
+          <button
+            type="button"
+            className={styles.wide}
+            data-dimmed="true"
+            aria-disabled="true"
+            onClick={() => {
+              onAct({ type: 'ask-for-trump' });
+            }}
+          >
+            Ask for trump
+          </button>
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Whether South is choosing a card while trump is hidden, but may not ask. The
+ * button is then dimmed, and choosing it explains why (MSG-3, MSG-4).
+ */
+function refusesToAsk({ deal }: SeatView, actions: readonly Action[]): boolean {
+  return (
+    deal?.stage.name === 'playing' &&
+    !deal.stage.trumpRevealed &&
+    actions.some((action) => action.type === 'play') &&
+    !actions.some((action) => action.type === 'ask-for-trump')
   );
 }
 

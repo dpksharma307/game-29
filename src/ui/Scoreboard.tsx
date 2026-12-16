@@ -9,6 +9,10 @@ const signed = (points: number) => (points > 0 ? `+${String(points)}` : String(p
 const bidText = (bid: number, seat: Seat) =>
   `${String(bid)} by ${seat === 'south' ? 'you' : SEAT_NAMES[seat]}`;
 
+/** After a pair, the old target is shown too. */
+const targetText = (target: number, bid: number) =>
+  target === bid ? String(target) : `${String(target)} (was ${String(bid)})`;
+
 /** The red and the black six of a team, with one symbol uncovered for each game point. */
 function Sixes({ team, gamePoints }: { team: Team; gamePoints: number }) {
   return (
@@ -75,7 +79,7 @@ export function Scoreboard({ view }: { view: SeatView }) {
         </div>
         <div>
           <dt>Target</dt>
-          <dd>{inPlay ? inPlay.target : '–'}</dd>
+          <dd>{inPlay ? targetText(inPlay.target, inPlay.bid) : '–'}</dd>
         </div>
         <div>
           <dt>Trump</dt>

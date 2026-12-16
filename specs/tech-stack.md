@@ -97,7 +97,7 @@ The interface draws South's view and sends actions. It asks the engine what is l
 - Shuffles use Fisher-Yates with `crypto.getRandomValues`, and discard out-of-range values so that every position is equally likely (`DEAL-3`).
 - The first dealer is chosen with the same random source (`DEAL-1`).
 - Tests and simulations use a seeded generator, so a failure can be repeated.
-- Each saved match records its decks and actions, so a bug can be replayed exactly.
+- A saved match is its settings, first dealer, decks and actions. Resuming plays them again, so a bug can be replayed exactly.
 
 ## Hidden information
 
@@ -108,7 +108,8 @@ It is not acceptable online. When online tables are built, the engine and full s
 ## Saving
 
 - The match is saved after every action, and reloading the page resumes it.
-- Saved data has a version number. If a saved match cannot be read, the game says so and offers a new one.
+- Saved data has a version number. If a saved match cannot be read or played again, the game says so and offers a new one. Raise the number in `src/match/record.ts` when a rule change makes older saves wrong.
+- If the browser refuses to store anything, the game still works and says that the match is not saved.
 - Nothing leaves the device. There is no tracking and there are no ads.
 
 ## Folder layout
@@ -126,7 +127,7 @@ game-29/
     bots/         what the bots do in written situations
     match/        shuffling, runner, saving
     simulation/   random auctions, later full bot matches
-    ui/           message wording
+    ui/           wording, and the score shown with sixes
     browser/      Playwright
     support/      seeded shuffles, invariant checks and other test helpers
     tools/        tests of the scripts below
@@ -147,7 +148,7 @@ ESLint fails the build if a folder breaks these limits. The engine is also compi
 | Check | How |
 |---|---|
 | Every rule is tested | Test names include the rule ID. A script fails if any ID in rules.md has no test |
-| Worked examples | `EX-1` to `EX-13` run as tests |
+| Worked examples | Every `EX` in rules.md runs as a test |
 | Invariants | `INV-1` to `INV-5` are checked after every action in simulations |
 | No stuck games | 10,000 full bot matches, plus matches with random legal moves to reach unusual states |
 | Views leak nothing | Changing cards a seat cannot see must not change that seat's view |

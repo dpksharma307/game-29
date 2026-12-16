@@ -9,6 +9,8 @@ import { Controls } from './Controls';
 import { DealResult } from './DealResult';
 import { LastTrick } from './LastTrick';
 import { messageText } from './messages';
+import { Panel } from './Panel';
+import { Rules } from './Rules';
 import { Scoreboard } from './Scoreboard';
 import styles from './Table.module.css';
 import { eventText } from './text';
@@ -28,10 +30,13 @@ const SEATS: readonly SeatLabel[] = [
 
 interface TableProps {
   session: GameSession;
-  onNewMatch: () => void;
+  /** Whether the match is being saved. */
+  isSaving: () => boolean;
+  /** Ends this match, finished or not, and goes back to the start screen. */
+  onLeave: () => void;
 }
 
-export function Table({ session, onNewMatch }: TableProps) {
+export function Table({ session, isSaving, onLeave }: TableProps) {
   const { view, hand, actions, trick, trickWinner, lastTrick, events } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
@@ -41,6 +46,14 @@ export function Table({ session, onNewMatch }: TableProps) {
   const act = (action: Action) => {
     const refusal = session.act(action);
     setMessage(refusal && messageText(refusal));
+  };
+
+  // Nobody plays while a panel covers the table.
+  const pause = () => {
+    session.stop();
+  };
+  const resume = () => {
+    session.start();
   };
 
   const stage = view.deal?.stage;
@@ -82,7 +95,14 @@ export function Table({ session, onNewMatch }: TableProps) {
             ))}
           </div>
         </div>
-        {lastTrick && <LastTrick trick={lastTrick} />}
+        <Panel title="Rules" corner="left" onOpen={pause} onClose={resume}>
+          <Rules settings={view.settings} saving={isSaving()} onLeave={onLeave} />
+        </Panel>
+        {lastTrick && (
+          <Panel title="Last trick" corner="right" onOpen={pause} onClose={resume}>
+            <LastTrick trick={lastTrick} />
+          </Panel>
+        )}
       </div>
 
       <div className={styles.news}>
@@ -99,7 +119,7 @@ export function Table({ session, onNewMatch }: TableProps) {
           view={view}
           stage={result}
           onNextDeal={session.startDeal}
-          onNewMatch={onNewMatch}
+          onNewMatch={onLeave}
         />
       ) : (
         <>
@@ -163,6 +183,9 @@ function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolea
     if (stage.highest?.seat === seat) notes.push(`Bid ${String(stage.highest.bid)}`);
   } else if (stage.bidder === seat) {
     notes.push('Bidder');
+  }
+  if ((stage.name === 'playing' || stage.name === 'finished') && stage.pairDeclaredBy === seat) {
+    notes.push('Pair');
   }
   if (view.dealer === seat) notes.push('Dealer');
   return notes.join(' · ');

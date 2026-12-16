@@ -29,6 +29,16 @@
   width: 100%;
 }
 
+/* From 15 to 29, there are two more. */
+.bids[data-many='true'] {
+  grid-template-columns: repeat(8, minmax(0, 3.5rem));
+  gap: 0.25rem;
+}
+
+.buttons [data-dimmed='true'] {
+  opacity: 0.55;
+}
+
 .buttons .wide {
   padding: 0 1rem;
 }

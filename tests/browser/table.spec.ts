@@ -14,6 +14,7 @@ test('shows four named seats in their places', async ({ page }) => {
   });
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Start match' }).click();
   const seats = page.getByRole('list', { name: 'Card table' }).getByRole('listitem');
   await expect(seats).toHaveCount(4);
 
@@ -37,6 +38,7 @@ test('shows four named seats in their places', async ({ page }) => {
 
 test('does not scroll sideways', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Start match' }).click();
   await expect(page.getByRole('listitem')).toHaveCount(4);
   const width = await page.evaluate<number>('document.documentElement.scrollWidth');
   expect(width).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);

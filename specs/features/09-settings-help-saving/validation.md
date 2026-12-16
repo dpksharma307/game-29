@@ -24,7 +24,7 @@
 | Leave the last action out of the save | Resuming is exact |
 | Skip the score check | Damaged save with a wrong score |
 | Let an error in reading storage through | Blocked storage |
-| Dim "Ask for trump" using the hidden trump | INV-5, or the wording test |
+| Forget the last trick when resuming | LOOK-1 |
 
 ## By hand
 

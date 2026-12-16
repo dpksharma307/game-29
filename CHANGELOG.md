@@ -2,6 +2,15 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 9: Settings, help and saving
+
+- A start screen offers the minimum bid, direction and last-trick point, and remembers them.
+- The match is saved after every action and goes on after a reload. A damaged save is explained.
+- A Rules panel shows the house rules of the match and a summary of the game. A match can be left from there.
+- "Ask for trump" is always shown while trump is hidden, and explains when it is not allowed.
+- A declared pair stays visible, with the old target. The result of a deal says more.
+- The game waits while the rules or the last trick are open.
+
 ## Phase 8b: House rules
 
 - The bidder can choose Joker, which means that no suit is trump.

@@ -1,6 +1,8 @@
 import type { GameEvent } from '../engine/actions';
 import type { Card, Suit, Trump } from '../engine/cards';
 import type { Seat, Team } from '../engine/seats';
+import type { Settings } from '../engine/settings';
+import type { FinishedView } from '../engine/view';
 
 export const SEAT_NAMES: Readonly<Record<Seat, string>> = {
   south: 'You',
@@ -70,4 +72,34 @@ export function eventText(event: GameEvent): string {
     case 'match-won':
       return ''; // The result panel explains these.
   }
+}
+
+/** Explains how a finished deal was scored. */
+export function resultText(settings: Settings, stage: FinishedView): string {
+  if (stage.outcome === 'cancelled') {
+    return 'Nobody asked for trump, so the score does not change. The same player deals again.';
+  }
+  const { bid, bidder, gamePoints, pairDeclaredBy, points, target } = stage;
+  const [team, others]: [Team, Team] =
+    bidder === 'south' || bidder === 'north'
+      ? ['south-north', 'east-west']
+      : ['east-west', 'south-north'];
+  const change = {
+    [1]: ', so they gain 1 game point.',
+    [-1]: ', so they lose 1 game point.',
+    [-2]: `. That is less than half of their bid of ${String(bid)}, so they lose 2 game points.`,
+  }[gamePoints];
+  const sentences = [
+    `${TEAM_NAMES[team]} needed ${String(target)} and took ${pointsText(points[team])}${change ?? '.'}`,
+    `${TEAM_NAMES[others]} took ${String(points[others])}.`,
+  ];
+  if (settings.lastTrickPoint) sentences.push('The last trick counted 1 extra.');
+  if (pairDeclaredBy) {
+    sentences.push(
+      target === bid
+        ? `${SEAT_NAMES[pairDeclaredBy]} declared a pair, but the target was already at its limit.`
+        : `${SEAT_NAMES[pairDeclaredBy]} declared a pair, which changed the target from ${String(bid)} to ${String(target)}.`,
+    );
+  }
+  return sentences.join(' ');
 }

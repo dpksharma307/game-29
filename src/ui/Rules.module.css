@@ -1,0 +1,36 @@
+.rules {
+  line-height: 1.4;
+}
+
+.rules h3 {
+  margin: 0.75rem 0 0.125rem;
+  font-size: 1rem;
+}
+
+.rules h3:first-child {
+  margin-top: 0;
+}
+
+.rules p,
+.rules ul {
+  margin: 0;
+}
+
+.rules ul {
+  padding-left: 1.25rem;
+}
+
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.leave p {
+  flex-basis: 100%;
+}
+
+.leave button {
+  padding: 0 1rem;
+}

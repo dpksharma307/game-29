@@ -1,42 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { collectErrors, openGame, overflow, usable } from './support';
 
-/** Opens the game with repeatable random numbers and timers that run 50 times faster. */
-async function openGame(page: Page, seed: number) {
-  await page.addInitScript(`{
-    let state = ${String(seed)};
-    crypto.getRandomValues = (array) => {
-      for (let i = 0; i < array.length; i++) {
-        state = (state + 0x6d2b79f5) >>> 0;
-        let t = state;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        array[i] = (t ^ (t >>> 14)) >>> 0;
-      }
-      return array;
-    };
-    const realSetTimeout = window.setTimeout.bind(window);
-    window.setTimeout = (run, delay = 0, ...rest) => realSetTimeout(run, delay / 50, ...rest);
-  }`);
-  await page.goto('/');
-}
-
-function collectErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  return errors;
-}
-
-/** Everything that moves the game on, so not the button for the last trick. */
-const usable = (page: Page) =>
-  page.locator('button:not([aria-disabled="true"]):not([aria-haspopup]):not(dialog button)');
-
-test('a whole match can be played through the screen', async ({ page }) => {
+test('a whole match can be played through the screen', async ({ page }, { project }) => {
   test.setTimeout(180_000);
   const errors = collectErrors(page);
-  await openGame(page, 3);
+  // The phone also plays with the most bids there can be, which need the most room.
+  await openGame(page, 3, project.name === 'phone' ? ['15', 'On'] : []);
 
   const seen = new Set<string>();
   const newMatch = page.getByRole('button', { name: 'New match' });
@@ -48,11 +17,7 @@ test('a whole match can be played through the screen', async ({ page }) => {
     await expect(button).toBeVisible();
 
     // Nothing may need scrolling, in either direction.
-    const overflow = await page.evaluate<[number, number]>(`{
-      const page = document.documentElement;
-      [page.scrollWidth - page.clientWidth, page.scrollHeight - page.clientHeight];
-    }`);
-    expect(overflow, `after "${name}"`).toEqual([0, 0]);
+    expect(await overflow(page), `after "${name}"`).toEqual([0, 0]);
     if (await newMatch.isVisible()) break;
 
     name = (await button.getAttribute('aria-label')) ?? (await button.innerText());
@@ -73,6 +38,7 @@ test('a whole match can be played through the screen', async ({ page }) => {
   for (const name of ['Pass', 'Choose', 'Ask for trump', 'Next deal']) expect(seen).toContain(name);
 
   await newMatch.click();
+  await page.getByRole('button', { name: 'Start match' }).click();
   await expect(page.getByRole('cell', { name: /^[+-]6$/ })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Your hand' }).getByRole('button')).toHaveCount(4);
   expect(errors).toEqual([]);
@@ -83,7 +49,7 @@ test('an illegal card explains itself and is not played', async ({ page }) => {
   const errors = collectErrors(page);
   await openGame(page, 3);
   const hand = page.getByRole('group', { name: 'Your hand' }).getByRole('button');
-  const dimmed = page.locator('button[data-dimmed="true"]');
+  const dimmed = hand.and(page.locator('[data-dimmed="true"]'));
 
   for (let clicks = 0; clicks < 200; clicks++) {
     await expect(usable(page).first()).toBeVisible();
@@ -146,6 +112,12 @@ test('the last trick can be viewed during play and in the next auction', async (
   const look = async () => {
     await open.click();
     await expect(dialog.getByRole('img')).toHaveCount(4);
+    // Every card lies in a place of its own.
+    const boxes = await Promise.all(
+      (await dialog.getByRole('img').all()).map((card) => card.boundingBox()),
+    );
+    const places = boxes.map((box) => `${String(box?.x)}, ${String(box?.y)}`);
+    expect(new Set(places).size).toBe(4);
     await expect(dialog.getByText(/^(You|East|North|West) won it\.$/)).toBeVisible();
     const cards = await dialog.getByRole('listitem').allInnerTexts();
     await dialog.getByRole('button', { name: 'Close' }).click();
