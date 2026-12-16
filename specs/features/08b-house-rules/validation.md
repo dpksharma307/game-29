@@ -4,6 +4,15 @@
 
 2,000 matches of each kind of bot run with every invariant checked, and Joker deals turn up in both.
 
+## Bot situations
+
+These continue the list of phase 8.
+
+| ID | Situation | The bot should |
+|---|---|---|
+| BOT-17 | Its first four cards are J♥ J♦ J♣ 7♠ | Choose Joker |
+| BOT-18 | Trump is Joker, and an opponent is winning with the J of the suit led, which it does not hold. It holds J♠ 7♦ A♦ | Play 7♦ and keep J♠ and the points |
+
 ## Deliberate failures
 
 | Change | Expected failure |

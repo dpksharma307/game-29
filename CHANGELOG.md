@@ -2,6 +2,14 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 8b: House rules
+
+- The bidder can choose Joker, which means that no suit is trump.
+- A team that takes less than half of its bid loses 2 game points.
+- The match score is shown with a red and a black six for each team.
+- A button shows the last trick at any time.
+- The bots can choose Joker and play with it.
+
 ## Phase 8: Strategic bots
 
 - The three bots now bid on the strength of their cards, count cards, support their partner, win cheaply and decide when to ask for trump.
