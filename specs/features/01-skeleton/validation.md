@@ -10,7 +10,8 @@ Each of these must make `npm run check` fail. Undo it afterwards.
 
 | Change | Expected failure |
 |---|---|
-| Import something from `src/ui` in a file in `src/engine` | Lint: folder limits |
+| Import a file in `src/match` from a file in `src/bots` | Lint: folder limits |
+| Import `src/ui/Table` in a file in `src/engine` | Types, which run before lint. `npm run lint` alone also fails |
 | Use `document` in a file in `src/engine` | Types |
 | Use `Math.random()` in a file in `src/engine` | Lint |
 | Remove a seat from the table | Browser tests |

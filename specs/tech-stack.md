@@ -25,7 +25,7 @@ React and React DOM are the only libraries shipped to players. Adding another ne
 
 ## Versions
 
-Current on 2026-12-16. npm resolved this set together without dependency conflicts, but nothing has been built with it yet. The lockfile will hold the exact versions.
+Current on 2026-12-16. The skeleton (phase 1) builds and passes its checks with this set. The lockfile holds the exact versions. Type packages and ESLint helpers are listed only in `package.json`.
 
 | Tool | Version |
 |---|---|
@@ -125,14 +125,16 @@ game-29/
     engine/       one test or more per rule ID
     simulation/   full bot matches
     browser/      Playwright
+    tools/        tests of the scripts below
+  scripts/        folder limits rule, rule coverage report
 ```
 
 | Folder | May import from |
 |---|---|
 | `engine` | nothing else |
-| `bots` | `engine` types and card helpers |
+| `bots` | `engine` types, and card helpers in `engine/cards` |
 | `match` | `engine`, `bots` |
-| `ui` | `match`, `engine` types |
+| `ui` | `match`, `engine` types, React and React DOM |
 
 ESLint fails the build if a folder breaks these limits. The engine is also compiled without browser types, so using the browser there is a type error.
 

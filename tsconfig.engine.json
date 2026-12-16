@@ -1,0 +1,8 @@
+{
+  // The engine gets no browser or Node types, so using either is a type error.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.engine.tsbuildinfo"
+  },
+  "include": ["src/engine"]
+}

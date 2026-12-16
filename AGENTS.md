@@ -22,7 +22,7 @@ Each phase has its own spec in `specs/features/NN-name/`.
 4. If a spec is wrong or unclear, stop and ask. Do not guess.
 5. When behavior changes, change the spec and the code together.
 6. Run every check before saying a phase is done, and report failures as they are.
-7. Tick the phase in the roadmap when the user accepts it. Never merge to `main` without the user's approval.
+7. Add the phase to `CHANGELOG.md`. Tick it in the roadmap when the user accepts it. Never merge to `main` without the user's approval.
 8. Put new ideas in `specs/backlog/` as short notes. Do not add them to the current phase.
 
 ## Rules that always apply
@@ -37,4 +37,21 @@ Each phase has its own spec in `specs/features/NN-name/`.
 
 ## Setup
 
-Use Node 24 (see `.nvmrc`). Check with `node -v`.
+Use Node 24 (see `.nvmrc`). Check with `node -v`. Then:
+
+```sh
+npm ci
+npx playwright install chromium
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Serves the app while you work |
+| `npm run check` | Runs every check below. It must pass before a phase is done |
+| `npm run typecheck` | Types |
+| `npm run lint` | Lint, including the folder limits |
+| `npm test` | Engine, bot, simulation and tool tests |
+| `npm run rules` | Lists rules with no passing test. Run `npm test` first |
+| `npm run test:browser` | Builds the app and tests it in a browser |
