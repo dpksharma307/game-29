@@ -11,7 +11,7 @@ The idea in short: you decide what and why in written specs, the agent works out
 | Course chapter | What it teaches | For 29 | Status |
 |---|---|---|---|
 | 1-5 ([0:00](https://www.youtube.com/watch?v=hy8UstR2NEg)) | Why specs, and the overall workflow | This file | Read |
-| 6 ([12:20](https://www.youtube.com/watch?v=hy8UstR2NEg&t=740s)) | Set up the IDE, agent and Git | Roadmap phase 0 | Done on its branch, waiting for your review |
+| 6 ([12:20](https://www.youtube.com/watch?v=hy8UstR2NEg&t=740s)) | Set up the IDE, agent and Git | Roadmap phase 0 | Done |
 | 7 ([14:50](https://www.youtube.com/watch?v=hy8UstR2NEg&t=890s)) | Write the constitution: mission, tech stack, roadmap | The same three files, plus rules.md | Drafted; rule decisions confirmed 2026-12-16 |
 | 8 ([20:15](https://www.youtube.com/watch?v=hy8UstR2NEg&t=1215s)) | Specify one feature | Step 2 below, every phase | |
 | 9 ([23:16](https://www.youtube.com/watch?v=hy8UstR2NEg&t=1396s)) | Implement it | Step 3 below, every phase | |

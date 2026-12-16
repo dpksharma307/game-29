@@ -8,8 +8,8 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 | Phase | Result | Done |
 |---|---|---|
-| 0. Workspace | The project is ready for an agent to work in | [ ] |
-| 1. Skeleton | An empty table in the browser, with all checks running | [ ] |
+| 0. Workspace | The project is ready for an agent to work in | [x] |
+| 1. Skeleton | An empty table in the browser, with all checks running | [x] |
 | 2. Cards and dealing | A fair deck and two-part deal | [ ] |
 | 3. Auction and trump | A bidder, a bid and a hidden trump | [ ] |
 | 4. Tricks and reveal | Eight legal tricks with correct winners | [ ] |
