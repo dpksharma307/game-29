@@ -142,19 +142,25 @@ test('nobody plays while a panel is open', async ({ page }) => {
   await expect(usable(page).first()).toBeVisible();
 });
 
-test('with every point and the lowest bid, the auction still fits', async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.goto('/');
-  await page.getByRole('radio', { name: '15' }).check();
-  await page.getByRole('radio', { name: 'On', exact: true }).check();
-  for (let match = 0; match < 20; match++) {
-    await button(page, 'Start match').click();
-    await usable(page).first().waitFor();
-    if (await button(page, 'Bid 15').isVisible()) break;
-    await button(page, 'Rules').click();
-    await button(page, 'Leave this match').click();
-    await button(page, 'Yes, leave').click();
+/** A save in which South may choose between every bid from 15 to 29. */
+function savedWideAuction(): string {
+  for (let seed = 1; seed < 1000; seed++) {
+    const runner = new MatchRunner({
+      settings: { minimumBid: 15, direction: 'counter-clockwise', lastTrickPoint: true },
+      random: seededSource(seed),
+      bots: { east: strategicBot, north: strategicBot, west: strategicBot },
+    });
+    runner.startDeal();
+    if (runner.seatToAct === 'south') return recordToText(runner.record);
   }
+  throw new Error('No such deal');
+}
+
+test('with every point and the lowest bid, the auction still fits', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(`localStorage.setItem('29.match', ${JSON.stringify(savedWideAuction())})`);
+  await page.reload();
+  await expect(button(page, 'Bid 15')).toBeVisible();
   await expect(button(page, 'Bid 29')).toBeVisible();
   await expect(button(page, /^Bid /)).toHaveCount(15);
   expect(await overflow(page)).toEqual([0, 0]);
