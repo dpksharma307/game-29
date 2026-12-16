@@ -21,11 +21,30 @@ export interface ChoosingTrump {
   readonly bid: number;
 }
 
+export interface PlayedCard {
+  readonly seat: Seat;
+  readonly card: Card;
+  /** Whether it was a trump, and trump was already revealed, when it was played (TRICK-1). */
+  readonly trumpPower: boolean;
+}
+
+export interface Trick {
+  readonly cards: readonly PlayedCard[];
+  readonly winner: Seat;
+}
+
 export interface Playing {
   readonly name: 'playing';
   readonly bidder: Seat;
   readonly bid: number;
   readonly trump: Suit;
+  readonly trumpRevealed: boolean;
+  readonly turn: Seat;
+  /** The player whose turn it is has just asked for trump (REVEAL-3). */
+  readonly mustPlayTrump: boolean;
+  /** The cards of the current trick, in the order played. */
+  readonly trick: readonly PlayedCard[];
+  readonly tricks: readonly Trick[];
 }
 
 export interface Deal {

@@ -1,8 +1,10 @@
 import type { Action } from '../../src/engine/actions';
-import type { Card } from '../../src/engine/cards';
-import { applyAction, legalActions } from '../../src/engine/match';
+import type { Card, Suit } from '../../src/engine/cards';
+import { applyAction, legalActions, newMatch } from '../../src/engine/match';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import type { Deal, MatchState } from '../../src/engine/state';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
+import type { Deal, MatchState, Playing } from '../../src/engine/state';
+import { deepFreeze } from './freeze';
 
 export const cards = (text: string) => text.split(' ') as Card[];
 
@@ -55,3 +57,62 @@ export function finishAuction(state: MatchState): MatchState {
   }
   return act(current, seatToAct(current), { type: 'choose-trump', suit: '♠' });
 }
+
+export function playingOf(state: MatchState): Playing {
+  const { stage } = dealOf(state);
+  if (stage.name !== 'playing') throw new Error(`The stage is ${stage.name}`);
+  return stage;
+}
+
+interface Position {
+  hands: Partial<Record<Seat, string>>;
+  trump: Suit;
+  settings?: Partial<Settings>;
+  stage?: Partial<Playing>;
+}
+
+/** A position in the middle of play, with only the cards that matter. South leads by default. */
+export function position({ hands, trump, settings, stage }: Position): MatchState {
+  const hand = (seat: Seat) => (hands[seat] ? cards(hands[seat]) : []);
+  return deepFreeze({
+    ...newMatch({ ...DEFAULT_SETTINGS, ...settings }, 'south'),
+    deal: {
+      hands: { south: hand('south'), east: hand('east'), north: hand('north'), west: hand('west') },
+      undealt: [],
+      stage: {
+        name: 'playing',
+        bidder: 'south',
+        bid: 16,
+        trump,
+        trumpRevealed: false,
+        turn: 'south',
+        mustPlayTrump: false,
+        trick: [],
+        tricks: [],
+        ...stage,
+      },
+    },
+  });
+}
+
+/** Plays moves such as "east 7♠" or "east ask". The result is frozen. */
+export function move(state: MatchState, ...moves: string[]): MatchState {
+  return moves.reduce((current, text) => {
+    const [seat, what] = text.split(' ') as [Seat, string];
+    const action: Action =
+      what === 'ask' ? { type: 'ask-for-trump' } : { type: 'play', card: what as Card };
+    return deepFreeze(act(current, seat, action));
+  }, state);
+}
+
+/** The moves of the complete deal in rules.md, one line per trick. */
+export const WRITTEN_TRICKS = [
+  ['east 8♥', 'north A♥', 'west Q♥', 'south 9♥'],
+  ['south J♥', 'east K♥', 'north 10♥', 'west ask', 'west 8♠'],
+  ['west J♣', 'south 9♣', 'east A♣', 'north 10♣'],
+  ['west 7♣', 'south 10♠', 'east J♠', 'north 7♥'],
+  ['east Q♠', 'north A♠', 'west 8♣', 'south 7♠'],
+  ['north J♦', 'west A♦', 'south 9♦', 'east 10♦'],
+  ['north 8♦', 'west Q♣', 'south 7♦', 'east 9♠'],
+  ['east K♠', 'north K♦', 'west K♣', 'south Q♦'],
+];

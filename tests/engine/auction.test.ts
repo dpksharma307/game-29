@@ -141,7 +141,12 @@ test('TRUMP-1: the bidder picks any suit, held or not, after seeing four cards',
   );
   for (const suit of SUITS) {
     const chosen = act(state, 'east', { type: 'choose-trump', suit });
-    expect(dealOf(chosen).stage).toEqual({ name: 'playing', bidder: 'east', bid: 28, trump: suit });
+    expect(dealOf(chosen).stage).toMatchObject({
+      name: 'playing',
+      bidder: 'east',
+      bid: 28,
+      trump: suit,
+    });
   }
 });
 
@@ -203,7 +208,7 @@ test('the written auction in rules.md ends with East at 20', () => {
   const result = applyAction(state, 'east', { type: 'choose-trump', suit: '♠' });
   if (!result.ok) throw new Error('refused');
   expect(result.events).toEqual([{ type: 'trump-chosen', seat: 'east' }, { type: 'cards-dealt' }]);
-  expect(dealOf(result.state)).toEqual({
+  expect(dealOf(result.state)).toMatchObject({
     hands: {
       east: cards('9♠ K♠ 8♥ J♠ Q♠ K♥ 10♦ A♣'),
       north: cards('A♥ 10♥ J♦ A♠ 8♦ 10♣ 7♥ K♦'),

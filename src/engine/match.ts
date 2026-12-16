@@ -1,6 +1,7 @@
 import type { Action, GameEvent, Refusal } from './actions';
 import { legalAuctionActions, openAuction, pass, placeBid } from './auction';
 import { DECK, SUITS, type Card } from './cards';
+import { askForTrump, legalPlayActions, playCard } from './play';
 import { nextSeat, type Direction, type Seat } from './seats';
 import type { Settings } from './settings';
 import type { Deal, MatchState } from './state';
@@ -41,7 +42,10 @@ export function legalActions(state: MatchState, seat: Seat): Action[] {
     case 'choosing-trump':
       // Any suit, held or not (TRUMP-1).
       return seat === stage.bidder ? SUITS.map((suit) => ({ type: 'choose-trump', suit })) : [];
-    case 'playing': // Play comes in roadmap phase 4.
+    case 'playing':
+      return seat === stage.turn && state.deal
+        ? legalPlayActions(stage, state.deal.hands[seat])
+        : [];
     case undefined:
       return [];
   }
@@ -57,7 +61,7 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Acti
   if (!deal) throw new Error(`${seat} cannot ${action.type}: there is no deal.`);
   const { stage } = deal;
 
-  if (stage.name === 'auction' && seat === stage.turn && action.type !== 'choose-trump') {
+  if (stage.name === 'auction' && seat === stage.turn && (action.type === 'bid' || action.type === 'pass')) {
     const step =
       action.type === 'bid'
         ? placeBid(stage, action.bid, settings)
@@ -82,12 +86,45 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Acti
         ...state,
         deal: {
           ...dealPackets(deal, dealer, settings.direction),
-          stage: { name: 'playing', bidder, bid, trump: action.suit },
+          stage: {
+            name: 'playing',
+            bidder,
+            bid,
+            trump: action.suit,
+            trumpRevealed: false,
+            turn: nextSeat(dealer, settings.direction), // PLAY-1
+            mustPlayTrump: false,
+            trick: [],
+            tricks: [],
+          },
         },
       },
       // The suit stays secret, so the event does not name it (TRUMP-3).
       events: [{ type: 'trump-chosen', seat }, { type: 'cards-dealt' }],
     };
+  }
+
+  if (stage.name === 'playing' && seat === stage.turn) {
+    const hand = deal.hands[seat];
+    if (action.type === 'ask-for-trump') {
+      const step = askForTrump(stage, hand);
+      if ('refusal' in step) return { ok: false, refusal: step.refusal };
+      return {
+        ok: true,
+        state: { ...state, deal: { ...deal, stage: step.stage } },
+        events: step.events,
+      };
+    }
+    if (action.type === 'play') {
+      const step = playCard(stage, hand, action.card, settings);
+      if ('refusal' in step) return { ok: false, refusal: step.refusal };
+      const hands = { ...deal.hands, [seat]: hand.filter((card) => card !== action.card) };
+      return {
+        ok: true,
+        state: { ...state, deal: { ...deal, hands, stage: step.stage } },
+        events: step.events,
+      };
+    }
   }
 
   throw new Error(`${seat} cannot ${action.type} now (stage: ${stage.name}).`);
