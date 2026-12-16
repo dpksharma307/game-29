@@ -28,7 +28,7 @@ The sources agree on these points, apart from the differences listed in the next
 - **Deal and bid:** four cards each, then an auction for the number of points a team will take. The winner secretly picks trump, then four more cards are dealt to each player.
 - **Play:** eight tricks. Players must follow suit if they can. Trump has no power until it is revealed, which can happen once a player cannot follow suit.
 - **Pair (Royals):** K and Q of trump in one hand. Declaring it after trump is revealed moves the bidding team's target by 4: down for their own pair, up for the opponents'.
-- **Score:** the bidding team gains 1 game point for making its bid and loses 1 for failing. The other team's score does not change. A team wins the match at +6 and loses it at -6, traditionally tracked with red and black sixes.
+- **Score:** the bidding team gains 1 game point for making its bid and loses 1 for failing, or 2 if it takes less than half of the bid. The other team's score does not change. A team wins the match at +6 and loses it at -6, traditionally tracked with red and black sixes.
 
 ## Where the rules differ
 
@@ -49,7 +49,8 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 | Double and redouble | Hand worth 2, then 4 | Optional, off |
 | Single hand | One player tries to win all eight tricks alone with no trump, usually for 3 points either way | Optional, off |
 | Seventh card as trump | Bidder's seventh card sets trump and stays aside until revealed | Optional, off |
-| Joker (no trump) | Available in some versions | Later |
+| Joker (no trump) | Available in some versions | Always available to the bidder |
+| Losing a bid | Usually 1 game point | 2 if the team takes less than half of its bid |
 
 ## Principles
 
@@ -73,7 +74,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 ### Later
 
 - Private online tables for friends, with reconnection.
-- Double, redouble, single hand, seventh card and joker.
+- Double, redouble, single hand and seventh card.
 - Other regional rule sets, such as Lucknow, West Bengal and Bangladesh.
 - Guided tutorial and Hindi or other Indian language support.
 

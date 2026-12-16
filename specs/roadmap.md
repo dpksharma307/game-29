@@ -17,6 +17,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 6. Views, runner and simulation | Thousands of complete matches with no human | [x] |
 | 7. First playable | You can play a match against random bots | [x] |
 | 8. Strategic bots | **MVP:** a match worth playing | [ ] |
+| 8b. House rules | Joker, losing 2 points, score shown with sixes, last trick | [ ] |
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [ ] |
 | 11. Release | The finished game at a web address or on your own machine | [ ] |
@@ -100,6 +101,14 @@ This is a living document. Phases run in order, one at a time, each on its own b
 
 This is the MVP. Compare it with every spec before going on.
 
+### 8b. House rules
+
+Added 2026-12-16, after the MVP was built.
+
+**Rules:** TRUMP-5, TRUMP-6, PAIR-8, SCORE-5, SCORE-6, MATCH-5, MATCH-6, LOOK-1, EX-14 to EX-19, and changes to TRUMP-1, TRUMP-3, REVEAL-2 and SCORE-3.
+
+**Accept when:** the bidder can choose Joker, the score is shown with sixes, the last trick can be viewed at any time, the bots bid and play sensibly with the new rules, and phase 8's targets still hold.
+
 ### 9. Settings, help and saving
 
 - Choose the minimum bid, direction and last-trick point before a match, and show the active rules.
@@ -129,7 +138,7 @@ This is the MVP. Compare it with every spec before going on.
 
 In no fixed order. Each needs its own rules or decision before it gets a phase.
 
-- Double and redouble, single hand, seventh card, joker
+- Double and redouble, single hand, seventh card
 - Lucknow, West Bengal and Bangladesh rule sets
 - Guided tutorial, and Hindi or other Indian languages
 - Offline install, and app store packaging

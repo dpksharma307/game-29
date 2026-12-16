@@ -12,7 +12,8 @@ Where the references are silent, unclear or split, the choice made is listed und
 - **Bid:** the number the bidder won the auction with. It never changes.
 - **Target:** the points the bidding team needs. It starts equal to the bid, and a pair can change it.
 - **Void:** holding no card of the suit that was led.
-- **Hidden / revealed:** whether only the bidder knows the trump suit, or everyone does.
+- **Trump:** the bidder's choice: one of the four suits, or **Joker**, which means that no suit is trump.
+- **Hidden / revealed:** whether only the bidder knows the choice of trump, or everyone does.
 - **Card points** are won in tricks. **Game points** decide the match.
 
 ## Settings
@@ -63,10 +64,12 @@ Settings are chosen before a match and fixed until it ends.
 
 ## Choosing trump
 
-- **TRUMP-1.** The bidder picks one of the four suits after seeing only their first four cards. They may pick a suit they do not hold.
+- **TRUMP-1.** The bidder picks one of the four suits, or Joker, after seeing only their first four cards. They may pick a suit they do not hold. Joker is always available.
 - **TRUMP-2.** The choice cannot be changed.
-- **TRUMP-3.** Until trump is revealed, only the bidder knows the suit. Other players, including the bidder's partner and every bot, know only that it has been chosen.
+- **TRUMP-3.** Until trump is revealed, only the bidder knows the choice, whether it is a suit or Joker. Other players, including the bidder's partner and every bot, know only that it has been chosen.
 - **TRUMP-4.** No card is set aside. The bidder plays from a full hand of eight.
+- **TRUMP-5.** With Joker, no suit is trump and no card has trump power, so the highest card of the suit led wins every trick. A J of another suit cannot win.
+- **TRUMP-6.** Joker is hidden and revealed in the same way as a suit. A player who asks for trump and is shown Joker may play any card. If nobody asks, the deal is cancelled (`SCORE-2`).
 
 ## Playing tricks
 
@@ -79,7 +82,7 @@ Settings are chosen before a match and fixed until it ends.
 ## Revealing trump
 
 - **REVEAL-1.** While trump is hidden, a void player may ask for it on their turn, before playing a card. Asking is optional.
-- **REVEAL-2.** When a player asks, the suit is shown to everyone at once. It stays revealed for the rest of the deal, and the request cannot be taken back.
+- **REVEAL-2.** When a player asks, the suit or Joker is shown to everyone at once. It stays revealed for the rest of the deal, and the request cannot be taken back.
 - **REVEAL-3.** The player who asked must play a trump to that trick if they hold one. If not, they may play any card.
 - **REVEAL-4.** These rules also apply to the bidder. A void bidder may reveal trump and must then play one if able, or may discard without revealing it.
 - **REVEAL-5.** If a void player discards a card of the hidden trump suit without asking, the game must not hint that it is a trump.
@@ -101,13 +104,16 @@ Settings are chosen before a match and fixed until it ends.
 - **PAIR-5.** If the defenders declare, the target rises by 4, but never above the maximum bid.
 - **PAIR-6.** A declaration is public. The K and Q stay in the hand and are played normally.
 - **PAIR-7.** The game offers the declaration only to the holder, and does not tell other players that it was available.
+- **PAIR-8.** There are no pairs in a Joker deal, because there is no K and Q of trump.
 
 ## Scoring a deal
 
 - **SCORE-1.** All eight tricks are played, even if the result is already certain.
 - **SCORE-2.** If trump was never revealed, the deal is cancelled and no game points change.
-- **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target, and loses 1 if they are below.
+- **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target. If they are below, it loses 1, or 2 under `SCORE-5`.
 - **SCORE-4.** The defenders' game points do not change.
+- **SCORE-5.** A bidding team that misses its target and takes less than half of its **bid** loses 2 game points. The bid counts here, not a target changed by a pair. With a bid of 20, 10 points or more lose 1 and 9 or fewer lose 2. With a bid of 17, 9 points lose 1 and 8 lose 2.
+- **SCORE-6.** A score never goes below -6. A team at -5 that loses 2 is at -6 and has lost the match.
 
 ## Winning the match
 
@@ -115,6 +121,17 @@ Settings are chosen before a match and fixed until it ends.
 - **MATCH-2.** A team that reaches +6 wins the match.
 - **MATCH-3.** A team that reaches -6 loses the match.
 - **MATCH-4.** The match ends immediately in either case. Both cannot happen at once, because only one team's score changes per deal.
+
+### Showing the score
+
+- **MATCH-5.** The match score is shown with sixes. Each team has a red six for plus and a black six for minus. One of the six suit symbols is uncovered for each game point: on the red six when the score is above 0, and on the black six when it is below. At 0, nothing is uncovered. A full red six has won the match, and a full black six has lost it.
+- **MATCH-6.** South and North have 6♥ and 6♠. East and West have 6♦ and 6♣.
+
+Points taken during a deal are shown as numbers.
+
+## Looking back
+
+- **LOOK-1.** A player may look at the last finished trick at any time: its four cards, who played each, and who won. Earlier tricks cannot be viewed. The last trick stays available when a new deal starts, until the next trick is finished.
 
 ## Messages for illegal actions
 
@@ -157,6 +174,22 @@ In EX-4, East's J♠ has no power because it was played before North asked. In E
 | EX-11 | 16 | 26 | defenders | 28 |
 | EX-12 | 15 | 18 | bidding team | 15 |
 
+### Losing 1 or 2 game points
+
+| ID | Bid | Target | Card points | Game points | Why |
+|---|---|---|---|---|---|
+| EX-14 | 20 | 20 | 10 | -1 | Exactly half of the bid |
+| EX-15 | 20 | 20 | 9 | -2 | Less than half of the bid |
+| EX-16 | 17 | 17 | 8 | -2 | Half of 17 is 8.5 |
+| EX-17 | 20 | 16 | 9 | -2 | Half of the bid, not of the target after a pair |
+| EX-18 | 18 | 22 | 10 | -1 | The defenders' pair raised the target, but half of the bid is 9 |
+
+### A trick with Joker
+
+| ID | Trump | State before the trick | Cards | Winner | Points | Rules |
+|---|---|---|---|---|---|---|
+| EX-19 | Joker | hidden | S 10♥, E (ask) J♠, N 7♥, W K♥ | S | 4 | TRUMP-5, TRUMP-6 |
+
 ### A complete deal (EX-13)
 
 South deals, so East bids and leads first. This example shows the rules, not the best play.
@@ -191,15 +224,15 @@ South deals, so East bids and leads first. This example shows the rules, not the
 - **INV-2.** Card points total 28 at the end of every deal, or 29 with the last-trick point on.
 - **INV-3.** A player whose turn it is always has at least one legal action.
 - **INV-4.** The target always stays between the minimum and maximum bid.
-- **INV-5.** A player's view of the game never contains another player's hand, or a hidden trump suit they did not choose.
+- **INV-5.** A player's view of the game never contains another player's hand, or a hidden choice of trump that they did not make.
 
 ## Not in the first release
 
-Double and redouble, single hand, seventh card, joker or no trump, "ditto" bids, the Bangladesh marriage limits, and cancelling a deal because of weak hands or defenders with no trump. Each needs its own rules here before it is built.
+Double and redouble, single hand, seventh card, "ditto" bids, the Bangladesh marriage limits, and cancelling a deal because of weak hands or defenders with no trump. Each needs its own rules here before it is built.
 
 ## Confirmed decisions
 
-Confirmed on 2026-12-16 as matching how the game is played at home.
+Confirmed as matching how the game is played at home, on 2026-12-16.
 
 | Rule | Decision | Alternative not used |
 |---|---|---|
@@ -210,6 +243,11 @@ Confirmed on 2026-12-16 as matching how the game is played at home.
 | TRUMP-1 | The bidder may choose a suit they do not hold | They must hold at least one card of it |
 | PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |
 | SCORE-1 | All eight tricks are always played | Stop once the result is certain |
+| SCORE-5 | Less than half of the original bid loses 2 | Half of the target after a pair |
+| SCORE-6 | A score stops at -6 | It could show -7 |
+| TRUMP-5, TRUMP-6 | Joker is hidden, revealed and cancelled like a suit | Announce it at once |
+| PAIR-8 | No pairs with Joker | |
+| LOOK-1 | The last trick stays available after a new deal starts | It clears |
 
 ## References
 
