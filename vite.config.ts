@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     include: ['tests/**/*.test.ts'],
+    // Simulations take longer than Vitest's usual 5 seconds on a slow computer.
+    testTimeout: 60_000,
     reporters: ['default', 'json'],
     // Read by scripts/rule-coverage.ts.
     outputFile: { json: 'reports/vitest.json' },

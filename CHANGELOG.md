@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 4: Tricks and reveal
+
+- The engine plays all eight tricks, finds each winner and counts points, with the optional last-trick point.
+- A player who cannot follow suit may ask for trump, and must then play one if they can.
+- Illegal plays are refused with the message from `rules.md`.
+
 ## Phase 3: Auction and trump
 
 - The engine runs a full auction, refuses bids that are too low or too high with the right message, and finds the bidder.
