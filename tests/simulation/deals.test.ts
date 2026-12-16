@@ -2,10 +2,9 @@ import { expect, test } from 'vitest';
 import { DECK } from '../../src/engine/cards';
 import { applyAction, legalActions, newMatch, startDeal } from '../../src/engine/match';
 import { SEATS } from '../../src/engine/seats';
-import { pointsTaken } from '../../src/engine/tricks';
 import { shuffle } from '../../src/match/shuffle';
 import { deepFreeze } from '../support/freeze';
-import { checkAllCardsPresent, checkTarget } from '../support/invariants';
+import { checkAllCardsPresent, checkPointsTotal, checkTarget } from '../support/invariants';
 import { dealOf, finishAuction, finishedOf, seatToAct } from '../support/play';
 import { ALL_SETTINGS, checkActionsAgree, pick } from '../support/random-play';
 import { seededSource } from '../support/seeded';
@@ -30,9 +29,7 @@ test('INV-1, INV-2, INV-4: 2,000 random deals are legal, complete and within lim
     checkAllCardsPresent(dealOf(state));
     checkTarget(state);
     const { tricks, outcome, pairDeclaredBy } = finishedOf(state);
-    const points = pointsTaken(tricks, settings);
-    const total = points['south-north'] + points['east-west'];
-    if (total !== (settings.lastTrickPoint ? 29 : 28)) throw new Error(`Total ${String(total)}`);
+    checkPointsTotal(state);
     if (tricks.length !== 8) throw new Error(`${String(tricks.length)} tricks`);
     for (const seat of SEATS) {
       if (legalActions(state, seat).length > 0) throw new Error('Someone can still act');
