@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 5: Pair, scoring and match
+
+- A player holding the K and Q of trump may declare them after their team wins a trick, which moves the target.
+- Deals are scored or cancelled, the deal passes on, and the match ends at +6 or -6.
+- The engine now plays a full match by the rules.
+
 ## Phase 4: Tricks and reveal
 
 - The engine plays all eight tricks, finds each winner and counts points, with the optional last-trick point.
