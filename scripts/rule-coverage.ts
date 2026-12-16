@@ -56,10 +56,10 @@ function main() {
   }
 
   const report = JSON.parse(json) as VitestReport;
-  // Tests of the tools are not tests of the game.
-  const toolTests = path.join(root, 'tests/tools') + path.sep;
+  // Tests of the tools are not tests of the rules, and bot tests have IDs of their own.
+  const otherTests = ['tests/tools', 'tests/bots'].map((folder) => path.join(root, folder) + path.sep);
   const tests = report.testResults
-    .filter((file) => !path.normalize(file.name).startsWith(toolTests))
+    .filter((file) => !otherTests.some((folder) => path.normalize(file.name).startsWith(folder)))
     .flatMap((file) =>
       file.assertionResults.map((test) => ({
         name: test.fullName,

@@ -123,6 +123,7 @@ game-29/
     ui/           React components and styles
   tests/
     engine/       one test or more per rule ID
+    bots/         what the bots do in written situations
     match/        shuffling, runner, saving
     simulation/   random auctions, later full bot matches
     ui/           message wording
