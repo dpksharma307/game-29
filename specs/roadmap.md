@@ -12,9 +12,9 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 1. Skeleton | An empty table in the browser, with all checks running | [x] |
 | 2. Cards and dealing | A fair deck and two-part deal | [x] |
 | 3. Auction and trump | A bidder, a bid and a hidden trump | [x] |
-| 4. Tricks and reveal | Eight legal tricks with correct winners | [ ] |
-| 5. Pair, scoring and match | The full rules, from first deal to +6 or -6 | [ ] |
-| 6. Views, runner and simulation | Thousands of complete matches with no human | [ ] |
+| 4. Tricks and reveal | Eight legal tricks with correct winners | [x] |
+| 5. Pair, scoring and match | The full rules, from first deal to +6 or -6 | [x] |
+| 6. Views, runner and simulation | Thousands of complete matches with no human | [x] |
 | 7. First playable | You can play a match against random bots | [ ] |
 | 8. Strategic bots | **MVP:** a match worth playing | [ ] |
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
