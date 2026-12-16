@@ -14,7 +14,7 @@ afterEach(() => {
 /** Plays until the match is won, with South choosing at random. */
 function playMatch(seed: number, onChange: (snapshot: Snapshot) => void) {
   const random = seededSource(seed + 5000);
-  const session = new GameSession(seededSource(seed));
+  const session = new GameSession({ random: seededSource(seed) });
   session.subscribe(() => {
     onChange(session.getSnapshot());
   });
@@ -66,11 +66,11 @@ test('LOOK-1: the last finished trick stays available, also after a new deal sta
     if (view.deal?.stage.name === 'auction' && lastTrick) duringAuction++;
   });
   expect(duringAuction).toBeGreaterThan(0);
-  expect(new GameSession(seededSource(1)).getSnapshot().lastTrick).toBeNull();
+  expect(new GameSession({ random: seededSource(1) }).getSnapshot().lastTrick).toBeNull();
 });
 
 test('the hand is sorted by suit, then from high to low', () => {
-  const session = new GameSession(seededSource(1));
+  const session = new GameSession({ random: seededSource(1) });
   session.start();
   vi.advanceTimersToNextTimer();
   const { hand } = session.getSnapshot();
@@ -80,7 +80,7 @@ test('the hand is sorted by suit, then from high to low', () => {
 });
 
 test('a stopped session does nothing until it is started again', () => {
-  const session = new GameSession(seededSource(1));
+  const session = new GameSession({ random: seededSource(1) });
   session.start();
   session.stop();
   vi.advanceTimersByTime(60_000);
@@ -92,7 +92,7 @@ test('a stopped session does nothing until it is started again', () => {
 
 test('an illegal action is refused and changes nothing', () => {
   for (let seed = 1; ; seed++) {
-    const session = new GameSession(seededSource(seed));
+    const session = new GameSession({ random: seededSource(seed) });
     session.start();
     while (session.getSnapshot().actions.length === 0) vi.advanceTimersToNextTimer();
     if (!session.getSnapshot().actions.some((action) => action.type === 'bid')) continue;
@@ -101,4 +101,20 @@ test('an illegal action is refused and changes nothing', () => {
     expect(session.getSnapshot()).toBe(before);
     return;
   }
+});
+
+test('a stopped session goes on where it was, and no bot acts in between', () => {
+  const session = new GameSession({ random: seededSource(4) });
+  session.start();
+  for (let steps = 0; steps < 12; steps++) {
+    const { actions } = session.getSnapshot();
+    if (actions[0]) session.act(actions[0]);
+    const before = session.getSnapshot();
+    session.stop();
+    vi.advanceTimersByTime(60_000);
+    expect(session.getSnapshot()).toBe(before);
+    session.start();
+    vi.advanceTimersToNextTimer();
+  }
+  expect(session.getSnapshot().view.deal).not.toBeNull();
 });

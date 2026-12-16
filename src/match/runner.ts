@@ -1,11 +1,12 @@
 import type { Bot } from '../bots/bot';
 import type { Action, GameEvent, Refusal } from '../engine/actions';
-import { DECK } from '../engine/cards';
+import { DECK, type Card } from '../engine/cards';
 import { applyAction, legalActions, newMatch, startDeal } from '../engine/match';
 import { SEATS, type Seat } from '../engine/seats';
 import type { Settings } from '../engine/settings';
-import type { MatchState } from '../engine/state';
+import type { MatchState, Trick } from '../engine/state';
 import { viewFor, type SeatView } from '../engine/view';
+import type { MatchRecord, RecordedStep } from './record';
 import type { RandomSource } from './random';
 import { chooseFirstDealer, shuffle } from './shuffle';
 
@@ -29,10 +30,49 @@ export type Step =
 export class MatchRunner {
   #state: MatchState;
   readonly #options: RunnerOptions;
+  readonly #firstDealer: Seat;
+  readonly #steps: RecordedStep[] = [];
+  #lastEvents: readonly GameEvent[] = [];
+  #lastTrick: Trick | null = null;
 
-  constructor(options: RunnerOptions) {
+  constructor(options: RunnerOptions, firstDealer = chooseFirstDealer(options.random)) {
     this.#options = options;
-    this.#state = newMatch(options.settings, chooseFirstDealer(options.random));
+    this.#firstDealer = firstDealer;
+    this.#state = newMatch(options.settings, firstDealer);
+  }
+
+  /** Plays a recorded match again up to its last step. Throws if the record is not valid. */
+  static resume(record: MatchRecord, options: Omit<RunnerOptions, 'settings'>): MatchRunner {
+    const runner = new MatchRunner({ ...options, settings: record.settings }, record.firstDealer);
+    for (const step of record.steps) {
+      if ('deck' in step) {
+        runner.#deal(step.deck);
+      } else {
+        const action = runner.legalActions(step.seat).find((legal) => isSame(legal, step.action));
+        if (!action) throw new Error('The record contains an illegal action.');
+        runner.act(step.seat, action);
+      }
+    }
+    if (!isSame(runner.#state.gamePoints, record.gamePoints)) {
+      throw new Error('The record leads to another score.');
+    }
+    return runner;
+  }
+
+  /** The match so far. It holds every hidden card, so it is only for saving. */
+  get record(): MatchRecord {
+    const { settings, gamePoints } = this.#state;
+    return { settings, firstDealer: this.#firstDealer, steps: this.#steps, gamePoints };
+  }
+
+  /** The latest things that happened in this deal, passing over steps without events. */
+  get lastEvents(): readonly GameEvent[] {
+    return this.#lastEvents;
+  }
+
+  /** The last finished trick of the match, also after a new deal has started (LOOK-1). */
+  get lastTrick(): Trick | null {
+    return this.#lastTrick;
   }
 
   view(seat: Seat): SeatView {
@@ -49,13 +89,23 @@ export class MatchRunner {
   }
 
   startDeal(): void {
-    this.#update(startDeal(this.#state, shuffle(DECK, this.#options.random)));
+    this.#deal(shuffle(DECK, this.#options.random));
+  }
+
+  #deal(deck: readonly Card[]): void {
+    this.#lastEvents = [];
+    this.#update(startDeal(this.#state, deck));
+    this.#steps.push({ deck });
   }
 
   /** Carries out a person's action, or says why it is illegal. */
   act(seat: Seat, action: Action): Step {
     const result = applyAction(this.#state, seat, action);
     if (!result.ok) return { refusal: result.refusal };
+    this.#steps.push({ seat, action });
+    // A declined pair has no events. Showing that nothing happened would tell
+    // the others that there was a pair (PAIR-7).
+    if (result.events.length > 0) this.#lastEvents = result.events;
     this.#update(result.state);
     return { refusal: null, events: result.events };
   }
@@ -77,6 +127,16 @@ export class MatchRunner {
 
   #update(state: MatchState): void {
     this.#state = state;
+    const stage = state.deal?.stage;
+    if (stage?.name === 'playing' || stage?.name === 'finished') {
+      this.#lastTrick = stage.tricks.at(-1) ?? this.#lastTrick;
+    }
     this.#options.observe?.(state);
   }
+}
+
+/** Whether two flat objects have the same fields with the same values. */
+function isSame(a: object, b: object): boolean {
+  const [first, second] = [Object.entries(a), new Map<string, unknown>(Object.entries(b))];
+  return first.length === second.size && first.every(([key, value]) => second.get(key) === value);
 }
