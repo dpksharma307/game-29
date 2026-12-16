@@ -1,0 +1,136 @@
+# Roadmap: 29
+
+Status: draft, 2026-12-16. Follows [mission.md](mission.md), [rules.md](rules.md) and [tech-stack.md](tech-stack.md). How each phase is carried out is in [development-plan.md](development-plan.md).
+
+This is a living document. Phases run in order, one at a time, each on its own branch with its own feature spec. Revisit the list after every merge.
+
+## Overview
+
+| Phase | Result | Done |
+|---|---|---|
+| 0. Workspace | The project is ready for an agent to work in | [ ] |
+| 1. Skeleton | An empty table in the browser, with all checks running | [ ] |
+| 2. Cards and dealing | A fair deck and two-part deal | [ ] |
+| 3. Auction and trump | A bidder, a bid and a hidden trump | [ ] |
+| 4. Tricks and reveal | Eight legal tricks with correct winners | [ ] |
+| 5. Pair, scoring and match | The full rules, from first deal to +6 or -6 | [ ] |
+| 6. Views, runner and simulation | Thousands of complete matches with no human | [ ] |
+| 7. First playable | You can play a match against random bots | [ ] |
+| 8. Strategic bots | **MVP:** a match worth playing | [ ] |
+| 9. Settings, help and saving | House rules, clear explanations, resume after reload | [ ] |
+| 10. Polish | Good on phones, by keyboard and with a screen reader | [ ] |
+| 11. Release | The finished game at a web address or on your own machine | [ ] |
+
+## Phases
+
+### 0. Workspace
+
+- Install Node 24 and pin it for the project.
+- Add `.gitignore`, and decide whether the IDE's `.idea` files belong in Git.
+- Add `AGENTS.md` with the working rules from development-plan.md, and a `CLAUDE.md` that points to it.
+- Confirm the proposed rule defaults in mission.md.
+
+**Accept when:** a fresh agent session can say what the project is, which phase is next and which rules it must follow, using only the repository.
+
+### 1. Skeleton
+
+- Set up Vite, React and strict TypeScript, with the folders in tech-stack.md.
+- Show a placeholder table with four named seats.
+- Set up ESLint with the folder import limits, Vitest and Playwright.
+- Add one command that runs every check.
+- Add the rule coverage script. It only reports for now.
+
+**Accept when:** the table opens in a browser, the single check command passes, and a deliberate forbidden import makes it fail.
+
+### 2. Cards and dealing
+
+**Rules:** SET-1 to SET-4, TABLE-1, TABLE-2, CARD-1 to CARD-3, DEAL-1, DEAL-3 to DEAL-5, INV-1.
+
+**Accept when:** decks always hold 32 different cards worth 28 points, each player gets four cards and then four more, and a seeded shuffle repeats exactly.
+
+### 3. Auction and trump
+
+**Rules:** BID-1 to BID-6, TRUMP-1, TRUMP-2, TRUMP-4, MSG-5, MSG-6.
+
+**Confirm first:** TRUMP-1 (may the bidder choose a suit they do not hold?).
+
+**Accept when:** the EX-13 auction ends with East at 20, and three opening passes force the dealer to take the minimum bid.
+
+### 4. Tricks and reveal
+
+**Rules:** PLAY-1 to PLAY-5, REVEAL-1 to REVEAL-4, TRICK-1 to TRICK-5, MSG-1 to MSG-4, EX-1 to EX-6.
+
+**Confirm first:** PLAY-2 (may the bidder lead trump while it is hidden?).
+
+**Accept when:** all six trick examples pass, and every illegal play returns its message ID without changing the state.
+
+### 5. Pair, scoring and match
+
+**Rules:** PAIR-1 to PAIR-6, SCORE-1 to SCORE-4, DEAL-2, MATCH-1 to MATCH-4, EX-7 to EX-13, INV-2, INV-4.
+
+**Confirm first:** SCORE-1 (always play all eight tricks?) and DEAL-2 (same dealer after a cancelled deal?).
+
+**Accept when:** EX-13 replays from deal to score with every value in rules.md, and a match ends at exactly +6 or -6.
+
+### 6. Views, runner and simulation
+
+**Rules:** TRUMP-3, REVEAL-5, PAIR-7, INV-3, INV-5.
+
+- Build each seat's limited view, the match runner and bots that pick random legal moves.
+- Check every invariant after every action.
+- From here on, the rule coverage script fails if any rule has no test. `TRICK-5` and other settings are simulated both on and off.
+
+**Accept when:** 10,000 random matches finish with no illegal move or stuck game, changing hidden cards never changes a seat's view, and every rule ID has a test.
+
+### 7. First playable
+
+- Show South's hand, the current trick, whose turn it is, the bid, target, points taken, trump status and match score.
+- Let the human bid, choose trump, ask for trump, play cards and declare a pair.
+- Pace the bots so their moves can be followed.
+
+**Accept when:** Playwright finishes a match through the screen, and you have played one yourself and noted what felt wrong.
+
+### 8. Strategic bots (MVP)
+
+- Bid from hand strength, and choose a sensible trump.
+- Support a partner's winning trick, win valuable tricks cheaply, and decide when to ask for trump.
+- Remember played cards, using only the bot's own view.
+
+**Accept when:** a team of strategic bots wins at least 90% of 1,000 matches against random bots **(proposed)**, a set of written situations shows they do not waste a partner's winning trick, and you would happily play a second match.
+
+This is the MVP. Compare it with every spec before going on.
+
+### 9. Settings, help and saving
+
+- Choose the minimum bid, direction and last-trick point before a match, and show the active rules.
+- Explain illegal moves, the target after a pair, and how each deal was scored.
+- Save after every action, resume on reload, and recover cleanly from a damaged save.
+
+**Accept when:** a match resumes exactly after a reload in the middle of a trick, and someone new to the app can tell why a move was refused.
+
+### 10. Polish
+
+- Design the table, cards and animation.
+- Meet the browser and accessibility list in tech-stack.md, from 360 px wide.
+
+**Accept when:** a full match can be finished by touch, by keyboard alone and with a screen reader, and nothing overlaps at 360 px.
+
+### 11. Release
+
+**Decide first:** personal project or public release, and where to host it.
+
+- Run the 10,000-match simulation with strategic bots.
+- Ask someone who knows 29 to finish a match without help.
+- Build and publish, then play a match on a real phone.
+
+**Accept when:** every item under "How we will know it works" in mission.md passes.
+
+## Later
+
+In no fixed order. Each needs its own rules or decision before it gets a phase.
+
+- Double and redouble, single hand, seventh card, joker
+- Lucknow, West Bengal and Bangladesh rule sets
+- Guided tutorial, and Hindi or other Indian languages
+- Offline install, and app store packaging
+- Private online tables, which need a server
