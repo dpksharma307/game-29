@@ -131,7 +131,7 @@ interface Draft {
 const actionOf = (draft: Draft) => draft.steps.find((step) => step.action);
 
 test.each<[string, (draft: Draft) => unknown]>([
-  ['another version', (draft) => ({ ...draft, version: 2 })],
+  ['an older version', (draft) => ({ ...draft, version: 1 })],
   ['no settings', (draft) => ({ ...draft, settings: undefined })],
   ['unknown settings', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 3 } })],
   ['the old minimum of 15', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 15 } })],

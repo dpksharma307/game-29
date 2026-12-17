@@ -14,6 +14,8 @@ test.each<[string, Trump, 'hidden' | 'revealed', string[], Seat, number]>([
   ['EX-5', '♠', 'revealed', ['south J♦', 'east 10♠', 'north 9♠', 'west 8♦'], 'north', 6],
   ['EX-6', '♠', 'hidden', ['south 9♥', 'east ask', 'east K♣', 'north 8♥', 'west 10♥'], 'south', 3],
   ['EX-19', 'joker', 'hidden', ['south 10♥', 'east ask', 'east J♠', 'north 7♥', 'west K♥'], 'south', 4],
+  ['EX-20', '♣', 'hidden', ['south J♣', 'east ask', 'east K♥', 'north 7♠', 'west 8♣'], 'south', 3],
+  ['EX-21', '♣', 'hidden', ['south 8♣', 'east ask', 'east K♥', 'north 7♠', 'west 9♣'], 'west', 2],
 ])('%s: trump %s, %s: %j', (_, trump, shown, moves, winner, points) => {
   const hands: Partial<Record<Seat, string>> = {};
   for (const [seat, card] of moves.map((text) => text.split(' ') as [Seat, string])) {

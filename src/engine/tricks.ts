@@ -5,15 +5,16 @@ import type { PlayedCard, Trick } from './state';
 
 export const TRICKS_PER_DEAL = 8;
 
-/** Who wins a complete trick (TRICK-2, TRICK-3). */
+/** Who wins a complete trick (TRICK-2, TRICK-3, TRICK-6). */
 export function trickWinner(cards: readonly PlayedCard[]): Seat {
   const [led] = cards;
   if (!led) throw new Error('An empty trick has no winner.');
+  const inSuitLed = cards.filter((played) => suitOf(played.card) === suitOf(led.card));
   const powerful = cards.filter((played) => played.trumpPower);
-  const contenders =
-    powerful.length > 0
-      ? powerful
-      : cards.filter((played) => suitOf(played.card) === suitOf(led.card));
+  // If trump itself was led, every card of it counts, also those played before
+  // trump was revealed (TRICK-6).
+  const trumpWasLed = powerful.some((played) => suitOf(played.card) === suitOf(led.card));
+  const contenders = powerful.length > 0 && !trumpWasLed ? powerful : inSuitLed;
   return contenders.reduce((best, played) =>
     ranksAbove(played.card, best.card) ? played : best,
   ).seat;

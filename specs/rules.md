@@ -89,11 +89,12 @@ Settings are chosen before a match and fixed until it ends.
 
 ## Winning a trick
 
-- **TRICK-1.** A card has trump power only if it belongs to the trump suit and was played after trump was revealed. In the trick where trump is revealed, cards played before the request have no trump power.
+- **TRICK-1.** A card has trump power only if it belongs to the trump suit and was played after trump was revealed. In the trick where trump is revealed, cards played before the request have no trump power. `TRICK-6` covers a trick in which trump itself was led.
 - **TRICK-2.** If any card in the trick has trump power, the highest-ranked of those cards wins.
 - **TRICK-3.** Otherwise, the highest-ranked card of the suit led wins.
 - **TRICK-4.** The winning team collects the points of all four cards.
 - **TRICK-5.** With the last-trick point on, the team that wins the eighth trick gets 1 extra point.
+- **TRICK-6.** If the suit led is the trump suit, the highest-ranked card of that suit wins, even if trump was revealed during the trick. It does not matter which of those cards were played before the request.
 
 ## Pair (Royals)
 
@@ -190,6 +191,13 @@ In EX-4, East's J♠ has no power because it was played before North asked. In E
 |---|---|---|---|---|---|---|
 | EX-19 | Joker | hidden | S 10♥, E (ask) J♠, N 7♥, W K♥ | S | 4 | TRUMP-5, TRUMP-6 |
 
+### A trick in which hidden trump was led
+
+| ID | Trump | State before the trick | Cards | Winner | Points | Rules |
+|---|---|---|---|---|---|---|
+| EX-20 | ♣ | hidden | S J♣, E (ask) K♥, N 7♠, W 8♣ | S | 3 | TRICK-6 |
+| EX-21 | ♣ | hidden | S 8♣, E (ask) K♥, N 7♠, W 9♣ | W | 2 | TRICK-6 |
+
 ### A complete deal (EX-13)
 
 South deals, so East bids and leads first. This example shows the rules, not the best play.
@@ -238,6 +246,7 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 |---|---|---|
 | TRICK-1 | A trump discarded before the request in the same trick has no power | It counts once trump is revealed |
 | SET-1 | The minimum bid is 16 or 17 | 15 or 16, as in some sources |
+| TRICK-6 | When hidden trump was led, its highest card wins, also if trump is revealed during the trick | Only trumps played after the request count |
 | BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
 | DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
 | DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |

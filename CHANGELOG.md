@@ -2,10 +2,11 @@
 
 Newest first. One section per roadmap phase.
 
-## Rule change: minimum bid
+## Rule changes: minimum bid and leading trump
 
 - The minimum bid is now 16 or 17, instead of 15 or 16. The dealer's forced bid and the lowest target after a pair follow it.
-- A match saved with a minimum of 15 cannot go on. The game says that it could not be read.
+- If the suit led turns out to be trump, its highest card wins the trick. Before, a trump led before the reveal could lose to a lower one played after it. A trump discarded without revealing it still does not count.
+- A match saved before these changes cannot go on. The game says that it could not be read.
 
 ## Phase 11: Release
 

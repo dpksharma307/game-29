@@ -54,7 +54,7 @@ test('a damaged save is explained, and a new match can start', async ({ page }) 
   await expect(hand(page)).toHaveCount(4);
   // While a panel is open nobody plays, so nothing is saved over the damage.
   await button(page, 'Rules').click();
-  await page.evaluate(`localStorage.setItem('29.match', '{"version":1,"steps":[{}]}')`);
+  await page.evaluate(`localStorage.setItem('29.match', '{"version":2,"steps":[{}]}')`);
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('could not be read');
   expect(await overflow(page)).toEqual([0, 0]);

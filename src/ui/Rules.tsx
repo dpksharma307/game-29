@@ -39,7 +39,8 @@ export function Rules({ settings, saving, onLeave }: RulesProps) {
       <h3>Playing</h3>
       <p>
         Follow the suit that was led if you can. The highest card of that suit wins the trick, unless
-        someone plays a trump after trump has been revealed.
+        someone plays a trump after trump has been revealed. If the suit led is itself trump, its
+        highest card always wins.
       </p>
 
       <h3>Asking for trump</h3>

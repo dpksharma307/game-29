@@ -19,7 +19,7 @@ export interface MatchRecord {
 }
 
 /** Raise this when a change to the rules or to the record makes older saves wrong. */
-const VERSION = 1;
+const VERSION = 2;
 
 export const recordToText = (record: MatchRecord): string =>
   JSON.stringify({ version: VERSION, ...record });

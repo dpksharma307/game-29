@@ -69,10 +69,13 @@ export function winning(trick: readonly PlayedCard[]): PlayedCard | null {
   const [led] = trick;
   if (!led) return null;
   return trick.reduce((best, played) => {
+    const sameSuit = suitOf(played.card) === suitOf(best.card);
+    // Within a suit only the rank counts, also if trump was led while hidden (TRICK-6).
+    if (sameSuit && suitOf(best.card) === suitOf(led.card)) {
+      return ranksAbove(played.card, best.card) ? played : best;
+    }
     if (played.trumpPower !== best.trumpPower) return played.trumpPower ? played : best;
-    return suitOf(played.card) === suitOf(best.card) && ranksAbove(played.card, best.card)
-      ? played
-      : best;
+    return sameSuit && ranksAbove(played.card, best.card) ? played : best;
   }, led);
 }
 
@@ -89,7 +92,12 @@ export function chanceToBeat(known: Knowledge, seat: Seat, best: PlayedCard, led
   const beating = (cards: readonly Card[]) =>
     best.trumpPower ? cards.filter((card) => ranksAbove(card, best.card)) : cards;
 
-  if (trumpRevealed && led === trump) return holdsOneOf(beating(outIn(led)), led);
+  if (trumpRevealed && led === trump) {
+    return holdsOneOf(
+      outIn(led).filter((card) => ranksAbove(card, best.card)),
+      led,
+    );
+  }
 
   const follows = best.trumpPower
     ? 0
