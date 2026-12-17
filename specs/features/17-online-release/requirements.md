@@ -1,6 +1,6 @@
 # Phase 17: Online release - requirements
 
-Status: draft, 2026-12-17. The user asked to build phases 16 and 17 together, so this was built before it was reviewed. Roadmap phase 17.
+Status: accepted, 2026-12-17. Roadmap phase 17.
 
 ## Goal
 
@@ -34,7 +34,7 @@ No rule of play changes.
 
 ## Decisions
 
-Made while building. Please confirm or change them.
+Made while building, and accepted with the phase.
 
 | # | Question | Choice |
 |---|---|---|
