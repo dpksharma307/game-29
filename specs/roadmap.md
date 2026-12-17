@@ -156,7 +156,7 @@ The first step towards online tables. See `specs/features/13-any-seat/`.
 
 ### 14. Table server
 
-**Decide first:** how to hide that someone is thinking about a pair. If the game waits for their answer, the others can guess that they hold the K and Q (PAIR-7).
+**Decided 2026-12-17:** when a pair could still be declared, everyone waits the same 5 seconds, so that the pause gives nothing away (PAIR-9). See `specs/features/14-table-server/`.
 
 - Run a table on Cloudflare: shuffling, bots, and one view for each player.
 - Measure a whole match against the limits of the free plan.
