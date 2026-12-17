@@ -454,6 +454,12 @@ test('a table stored by an older version is closed instead of played wrongly', a
     expect(client.closed).toBe(CLOSE.gone);
   });
   expect(await closeCode(await connect(created.table, `game-29, ${created.keys.get('south') ?? ''}`))).toBe(CLOSE.gone);
+  // Its time still comes, although it cannot be read.
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  const left = await runInDurableObject(stub, (_, { storage }) =>
+    storage.sql.exec("SELECT count(*) AS count FROM sqlite_master WHERE name IN ('info', 'steps')").one().count,
+  );
+  expect(left).toBe(0);
 });
 
 test('each move writes one row', async () => {

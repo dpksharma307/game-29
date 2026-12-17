@@ -41,7 +41,7 @@ export async function join({ page, name }: Friend, link: string, seat: string) {
 const choices = (page: Page) =>
   page
     .locator('[aria-label="Your move"] button:not([aria-disabled="true"]):not([data-dimmed="true"])')
-    .filter({ hasNotText: /Play again|Leave table/ });
+    .filter({ hasNotText: /Ready|Play again|Leave table/ });
 
 /**
  * Everyone presses their first button whenever they can, until `stop` says so.
@@ -56,8 +56,13 @@ export async function playTogether(friends: readonly Friend[], stop: () => Promi
     }
     let hasPlayed = false;
     for (const { page } of friends) {
-      const first = choices(page).first();
+      // Apart, because a click on the last card would otherwise end on the button that follows it.
+      const move = choices(page).first();
+      const hasMove = (await move.count()) > 0;
+      const first = hasMove ? move : page.getByRole('button', { name: 'Ready' });
       if ((await first.count()) === 0) continue;
+      // The deal may have ended since `stop` was asked, and this could be what it waits for.
+      if (!hasMove && (await stop())) break;
       // It may go at any moment, for example when 15 seconds are over.
       await first.click({ timeout: 1000 }).catch(() => undefined);
       hasPlayed = true;

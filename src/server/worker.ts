@@ -214,7 +214,11 @@ export class TableObject extends DurableObject<Env> {
 
   /** Deletes the table 24 hours after its last move, or an hour after nobody started it. */
   override async alarm(): Promise<void> {
-    if (!this.#info) return;
+    if (!this.#info) {
+      // It cannot be read, so nobody can use it anymore.
+      await this.ctx.storage.deleteAll();
+      return;
+    }
     const { createdAt, match } = this.#info;
     const [last] = this.#sql
       .exec<{ at: number }>('SELECT at FROM steps ORDER BY number DESC LIMIT 1')
