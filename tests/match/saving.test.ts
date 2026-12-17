@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { strategicBot } from '../../src/bots/strategic';
 import type { Settings } from '../../src/engine/settings';
@@ -192,6 +193,25 @@ test('without a save there is nothing to open, and nothing is damaged', () => {
   expect(openSavedMatch(saves).session).not.toBeNull();
   saves.clearMatch();
   expect(openSavedMatch(saves)).toEqual({ session: null, damaged: false });
+});
+
+test('a match saved by the version published on 2026-12-16 goes on', () => {
+  const { texts, saves } = memoryStore();
+  texts.set(MATCH, readFileSync('tests/match/saves/version-2.json', 'utf8'));
+  const { session, damaged } = openSavedMatch(saves);
+  expect(damaged).toBe(false);
+  if (!session) throw new Error('No match');
+  playSession(session, 1, (s) => s.getSnapshot().actions.length > 0);
+  const { view, hand } = session.getSnapshot();
+  expect(view).toMatchObject({
+    seat: 'south',
+    dealer: 'west',
+    gamePoints: { 'south-north': -1, 'east-west': 0 },
+    settings: { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true },
+  });
+  expect(hand).toEqual(['K♠', '7♠', '10♥', 'Q♥', '10♣']);
+  playSession(session, 1, () => false);
+  expect(session.getSnapshot().view.matchWinner).not.toBeNull();
 });
 
 const refuse = () => {

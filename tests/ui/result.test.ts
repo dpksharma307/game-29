@@ -19,7 +19,7 @@ const finished = (changes: Partial<FinishedView>): FinishedView => ({
 });
 
 const textOf = (changes: Partial<FinishedView>, lastTrickPoint = false) =>
-  resultText({ ...DEFAULT_SETTINGS, lastTrickPoint }, finished(changes));
+  resultText({ ...DEFAULT_SETTINGS, lastTrickPoint }, finished(changes), 'south');
 
 test('a result explains the score, and names the team it belongs to', () => {
   expect(textOf({})).toBe(

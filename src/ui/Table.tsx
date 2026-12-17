@@ -15,21 +15,16 @@ import { Panel } from './Panel';
 import { Reveal } from './Reveal';
 import { Rules } from './Rules';
 import { Scoreboard } from './Scoreboard';
+import { positionOf, seatsFrom, type Position } from './seats';
 import styles from './Table.module.css';
-import { askingText, eventText } from './text';
+import { askingText, compassName, eventText, seatName } from './text';
 
-interface SeatLabel {
-  seat: Seat;
-  name: string;
-  role: string;
-}
-
-const SEATS: readonly SeatLabel[] = [
-  { seat: 'south', name: 'South', role: 'You' },
-  { seat: 'east', name: 'East', role: 'Opponent' },
-  { seat: 'north', name: 'North', role: 'Your partner' },
-  { seat: 'west', name: 'West', role: 'Opponent' },
-];
+const ROLES: Readonly<Record<Position, string>> = {
+  bottom: 'You',
+  right: 'Opponent',
+  top: 'Your partner',
+  left: 'Opponent',
+};
 
 interface TableProps {
   session: GameSession;
@@ -46,7 +41,7 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
   );
   const [message, setMessage] = useState<string | null>(null);
 
-  // Once South acts, the button that was used is gone, and keyboard focus with it.
+  // Once the player acts, the button that was used is gone, and keyboard focus with it.
   // It then moves to the area with the next buttons. It moves only then, because
   // moving it while others play would interrupt a screen reader.
   const controls = useRef<HTMLDivElement>(null);
@@ -74,6 +69,7 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
     session.start();
   };
 
+  const you = view.seat;
   const stage = view.deal?.stage;
   const result = stage?.name === 'finished' && !trickWinner ? stage : null;
   const toAct = trickWinner ? null : turnOf(view);
@@ -85,20 +81,23 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
 
       <div className={styles.table}>
         <ul role="list" className={styles.seats} aria-label="Card table">
-          {SEATS.map(({ seat, name, role }) => (
-            <li
-              key={seat}
-              className={seatClass(seat, seat === toAct)}
-              style={{ gridArea: seat }}
-              aria-current={seat === toAct ? 'step' : undefined}
-            >
-              <span className={styles.name}>{name}</span>
-              <span>{role}</span>
-              <span className={styles.note}>
-                {seatNotes(view, seat, seat === toAct, seat === trickWinner)}
-              </span>
-            </li>
-          ))}
+          {seatsFrom(you).map((seat) => {
+            const position = positionOf(seat, you);
+            return (
+              <li
+                key={seat}
+                className={seatClass(position, seat === toAct)}
+                style={{ gridArea: position }}
+                aria-current={seat === toAct ? 'step' : undefined}
+              >
+                <span className={styles.name}>{compassName(seat)}</span>
+                <span>{ROLES[position]}</span>
+                <span className={styles.note}>
+                  {seatNotes(view, seat, seat === toAct, seat === trickWinner)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
         <div className={styles.center} data-empty={result !== null}>
           <div className={styles.trick} role="group" aria-label="Current trick">
@@ -106,21 +105,21 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
               <div
                 key={seat}
                 className={`${styles.played ?? ''} ${seat === trickWinner ? (styles.winner ?? '') : ''}`}
-                data-from={seat}
-                style={{ gridArea: seat }}
+                data-from={positionOf(seat, you)}
+                style={{ gridArea: positionOf(seat, you) }}
               >
-                <CardFace card={card} playedBy={seat} />
+                <CardFace card={card} playedBy={seatName(seat, you)} />
               </div>
             ))}
           </div>
         </div>
-        {reveal && <Reveal trump={reveal.trump} seat={reveal.seat} />}
+        {reveal && <Reveal trump={reveal.trump} seat={reveal.seat} you={you} />}
         <Panel title="Rules" corner="left" onOpen={pause} onClose={resume}>
           <Rules settings={view.settings} saving={isSaving()} onLeave={onLeave} />
         </Panel>
         {lastTrick && (
           <Panel title="Last trick" corner="right" onOpen={pause} onClose={resume}>
-            <LastTrick trick={lastTrick} />
+            <LastTrick trick={lastTrick} you={you} />
           </Panel>
         )}
       </div>
@@ -131,10 +130,12 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
             {message}
           </p>
         ) : (
-          <p>{reveal ? askingText(reveal.seat) : events.map(eventText).join(' ')}</p>
+          <p>{reveal
+              ? askingText(reveal.seat, you)
+              : events.map((event) => eventText(event, you)).join(' ')}</p>
         )}
       </div>
-      <Announcer dealEvents={dealEvents} prompt={result ? null : promptFor(view, actions)} />
+      <Announcer dealEvents={dealEvents} you={you} prompt={result ? null : promptFor(view, actions)} />
 
       <div
         ref={controls}
@@ -167,7 +168,7 @@ interface HandProps {
   onPlay: (action: Action) => void;
 }
 
-/** South's cards. An illegal card is dimmed, but choosing it explains why. */
+/** The player's cards. An illegal card is dimmed, but choosing it explains why. */
 function Hand({ hand, actions, onPlay }: HandProps) {
   const playable = actions.flatMap((action) => (action.type === 'play' ? [action.card] : []));
   const mayPlay = playable.length > 0;
@@ -191,8 +192,8 @@ function Hand({ hand, actions, onPlay }: HandProps) {
   );
 }
 
-function seatClass(seat: Seat, active: boolean): string {
-  const across = seat === 'north' || seat === 'south';
+function seatClass(position: Position, active: boolean): string {
+  const across = position === 'top' || position === 'bottom';
   return [styles.seat, across && styles.across, active && styles.active].filter(Boolean).join(' ');
 }
 
@@ -207,7 +208,7 @@ function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolea
   if (!stage) return '';
   const notes: string[] = [];
   if (wonTrick) notes.push('Won the trick');
-  if (isTurn) notes.push(seat === 'south' ? 'Your turn' : 'Thinking…');
+  if (isTurn) notes.push(seat === view.seat ? 'Your turn' : 'Thinking…');
   if (stage.name === 'auction') {
     if (stage.passed.includes(seat)) notes.push('Passed');
     if (stage.highest?.seat === seat) notes.push(`Bid ${String(stage.highest.bid)}`);

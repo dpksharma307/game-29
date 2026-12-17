@@ -1,6 +1,7 @@
 import type { FinishedView, SeatView } from '../engine/view';
 import styles from './DealResult.module.css';
-import { resultText } from './text';
+import { teamsFrom } from './seats';
+import { resultText, teamName } from './text';
 
 interface DealResultProps {
   view: SeatView;
@@ -15,7 +16,7 @@ export function DealResult({ view, stage, onNextDeal, onNewMatch }: DealResultPr
   return (
     <section className={styles.result} aria-labelledby="result-title">
       <h2 id="result-title">{titleFor(view, stage)}</h2>
-      <p>{resultText(view.settings, stage)}</p>
+      <p>{resultText(view.settings, stage, view.seat)}</p>
       {matchWinner ? (
         <button type="button" onClick={onNewMatch}>
           New match
@@ -29,9 +30,10 @@ export function DealResult({ view, stage, onNextDeal, onNewMatch }: DealResultPr
   );
 }
 
-function titleFor({ matchWinner }: SeatView, { outcome }: FinishedView): string {
+function titleFor({ matchWinner, seat }: SeatView, { outcome }: FinishedView): string {
   if (matchWinner) {
-    return matchWinner === 'south-north' ? 'You and North win the match!' : 'East and West win the match.';
+    const [own] = teamsFrom(seat);
+    return `${teamName(matchWinner, seat)} win the match${matchWinner === own ? '!' : '.'}`;
   }
   if (outcome === 'cancelled') return 'Deal cancelled';
   return outcome === 'made' ? 'Bid made' : 'Bid failed';

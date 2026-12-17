@@ -2,6 +2,11 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 13: Any seat
+
+- The game can show and play the table from any seat, with that seat at the bottom and its partner at the top. This prepares for online tables.
+- Matches against the computer are the same as before, and saved matches go on.
+
 ## Phase 12: Trump reveal
 
 - When a player asks for trump, a coin flips over the table and lands on the suit or Joker.

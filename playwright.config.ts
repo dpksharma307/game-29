@@ -26,7 +26,13 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' }, testMatch: /engines/ },
   ],
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4129 --strictPort',
+    // The published build, and below /development/ the only build that can show the
+    // table from another seat. One server has both, because Vite allows one at a time.
+    command: [
+      'npm run build -- --outDir reports/site --emptyOutDir',
+      'NODE_ENV=development npm run build -- --outDir reports/site/development',
+      'npm run preview -- --outDir reports/site --port 4129 --strictPort',
+    ].join(' && '),
     url,
     // Never test a server left over from an older build.
     reuseExistingServer: false,

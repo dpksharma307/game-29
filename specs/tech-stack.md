@@ -54,7 +54,7 @@ Two versions are held back on purpose:
   UI  ------------------>  Match  <------------------  Bots
   ^                       runner                        ^
   |                         |                           |
-  |    South's view         |        one seat's view    |
+  |   the person's view     |        one seat's view    |
   +-------------------------+---------------------------+
                             |
                             v
@@ -92,7 +92,7 @@ The first bots use hand-written strategy. They do not use an AI service, which w
 
 ### Interface
 
-The interface draws South's view and sends actions. It asks the engine what is legal and never works it out itself. Illegal moves show the matching message from rules.md.
+The interface draws the view of one seat, turned so that this seat is at the bottom (`TABLE-3`), and sends actions. Against the computer, the person sits South. For development, an address such as `?seat=west` shows the table from another seat, only in `npm run dev`. It asks the engine what is legal and never works it out itself. Illegal moves show the matching message from rules.md.
 
 ## Shuffling
 

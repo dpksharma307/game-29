@@ -1,7 +1,7 @@
 import { strategicBot } from '../bots/strategic';
 import type { Action, GameEvent, Refusal } from '../engine/actions';
 import { ranksAbove, suitOf, SUITS, type Card } from '../engine/cards';
-import type { Seat } from '../engine/seats';
+import { SEATS, type Seat } from '../engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../engine/settings';
 import type { PlayedCard, Trick } from '../engine/state';
 import type { SeatView } from '../engine/view';
@@ -19,12 +19,12 @@ export const REVEAL_PAUSE = 2800;
 
 export type TrumpRevealed = Extract<GameEvent, { type: 'trump-revealed' }>;
 
-/** Everything the screen shows. It holds only what South may know. */
+/** Everything the screen shows. It holds only what the person's seat may know. */
 export interface Snapshot {
   readonly view: SeatView;
-  /** South's cards, sorted for reading. */
+  /** The person's cards, sorted for reading. */
   readonly hand: readonly Card[];
-  /** What South may do now. Empty while others act. */
+  /** What the person may do now. Empty while others act. */
   readonly actions: readonly Action[];
   /** The cards on the table: the current trick, or the one that has just finished. */
   readonly trick: readonly PlayedCard[];
@@ -40,9 +40,9 @@ export interface Snapshot {
   readonly dealEvents: readonly GameEvent[];
 }
 
-const HUMAN = 'south';
-
 interface SessionOptions {
+  /** Where the person sits. Bots play the other seats (TABLE-1). */
+  seat?: Seat;
   settings?: Settings;
   /** A saved match to go on with. Its own settings are used. */
   record?: MatchRecord;
@@ -52,12 +52,15 @@ interface SessionOptions {
 }
 
 /** Goes on with the saved match, if there is one that can be read. */
-export function openSavedMatch(saves: Saves): { session: GameSession | null; damaged: boolean } {
+export function openSavedMatch(
+  saves: Saves,
+  seat?: Seat,
+): { session: GameSession | null; damaged: boolean } {
   const record = saves.loadMatch();
   if (record === null) return { session: null, damaged: false };
   if (record !== 'damaged') {
     try {
-      return { session: new GameSession({ record, saves }), damaged: false };
+      return { session: new GameSession({ record, saves, ...(seat && { seat }) }), damaged: false };
     } catch {
       // The record can be read, but not played again.
     }
@@ -65,9 +68,10 @@ export function openSavedMatch(saves: Saves): { session: GameSession | null; dam
   return { session: null, damaged: true };
 }
 
-/** Runs one match for a person in South and three bots, at a pace that can be followed. */
+/** Runs one match for one person and three bots, at a pace that can be followed. */
 export class GameSession {
   readonly #runner: MatchRunner;
+  readonly #seat: Seat;
   readonly #listeners = new Set<() => void>();
   /** What the table is being held for, so that everyone can see it. */
   #showing: 'trick' | 'reveal' | null = null;
@@ -77,16 +81,25 @@ export class GameSession {
   readonly #saves: Saves | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor({ settings = DEFAULT_SETTINGS, record, saves, random = cryptoSource }: SessionOptions) {
+  constructor({
+    seat = 'south',
+    settings = DEFAULT_SETTINGS,
+    record,
+    saves,
+    random = cryptoSource,
+  }: SessionOptions) {
+    this.#seat = seat;
     const options = {
       random,
-      bots: { east: strategicBot, north: strategicBot, west: strategicBot },
+      bots: Object.fromEntries(
+        SEATS.filter((other) => other !== seat).map((other) => [other, strategicBot]),
+      ),
     };
     this.#saves = saves;
     this.#runner = record
       ? MatchRunner.resume(record, options)
       : new MatchRunner({ settings, ...options });
-    const stage = this.#runner.view(HUMAN).deal?.stage.name;
+    const stage = this.#runner.view(this.#seat).deal?.stage.name;
     if (!stage) {
       this.#next = { run: this.startDeal, delay: 0 };
     } else {
@@ -121,9 +134,9 @@ export class GameSession {
     this.#continue();
   };
 
-  /** Carries out South's action, or returns why it is illegal. */
+  /** Carries out the person's action, or returns why it is illegal. */
   act(action: Action): Refusal | null {
-    const step = this.#runner.act(HUMAN, action);
+    const step = this.#runner.act(this.#seat, action);
     if (step.refusal) return step.refusal;
     this.#after(step.events);
     return null;
@@ -180,14 +193,14 @@ export class GameSession {
   }
 
   #look(): Snapshot {
-    const view = this.#runner.view(HUMAN);
+    const view = this.#runner.view(this.#seat);
     const stage = view.deal?.stage;
     const { lastTrick, lastEvents, dealEvents } = this.#runner;
     const shown = this.#showing === 'trick' ? lastTrick : null;
     return {
       view,
       hand: sortHand(view.deal?.hand ?? []),
-      actions: this.#showing ? [] : this.#runner.legalActions(HUMAN),
+      actions: this.#showing ? [] : this.#runner.legalActions(this.#seat),
       trick: shown?.cards ?? (stage?.name === 'playing' ? stage.trick : []),
       trickWinner: shown?.winner ?? null,
       reveal: this.#showing === 'reveal' ? (lastEvents.find(isReveal) ?? null) : null,

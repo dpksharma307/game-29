@@ -1,4 +1,4 @@
-/** The four places at the table, counter-clockwise. The human always sits South (TABLE-1). */
+/** The four places at the table, counter-clockwise (TABLE-1). */
 export const SEATS = ['south', 'east', 'north', 'west'] as const;
 export type Seat = (typeof SEATS)[number];
 

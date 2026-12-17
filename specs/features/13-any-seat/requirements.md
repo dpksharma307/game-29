@@ -56,4 +56,4 @@ Confirmed by the user on 2026-12-16.
 |---|---|---|
 | 1 | Do seats keep their compass names, so that someone in West sees "West, You" at the bottom? | Yes. Everyone at an online table can then talk about the same seats |
 | 2 | Can you choose your seat against the computer? | No. It would change nothing about the game, and add a choice to the start screen |
-| 3 | How can you try the other seats yourself? | With an address such as `?seat=west`, which works only in `npm run dev` and is not part of the published game |
+| 3 | How can you try the other seats yourself? | With an address such as `?seat=west`, which works only in a development build, such as `npm run dev`, and is not part of the published game |

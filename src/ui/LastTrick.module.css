@@ -9,9 +9,9 @@
 .cards {
   display: grid;
   grid-template:
-    '. north .' auto
-    'west . east' auto
-    '. south .' auto
+    '. top .' auto
+    'left . right' auto
+    '. bottom .' auto
     / 5rem 5rem 5rem;
   gap: 0.25rem;
   justify-content: center;

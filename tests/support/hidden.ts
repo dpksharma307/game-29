@@ -35,21 +35,26 @@ export function scrambleHidden(state: MatchState, seat: Seat, random: RandomSour
 
 /** INV-5: throws if the view holds a card its seat has not seen, or a trump it may not know. */
 export function checkViewHidesSecrets(state: MatchState, view: SeatView): void {
+  checkHidesSecrets(state, view.seat, view);
+}
+
+/** INV-5 for anything that is given to a seat, such as all that its screen gets. */
+export function checkHidesSecrets(state: MatchState, viewer: Seat, given: unknown): void {
   const { deal } = state;
   if (!deal) return;
-  // Every piece of text in the view, such as "10♠".
-  const seen = new Set(JSON.stringify(view).split('"'));
+  // Every piece of text in it, such as "10♠".
+  const seen = new Set(JSON.stringify(given).split('"'));
   const hidden = [
-    ...SEATS.filter((seat) => seat !== view.seat).flatMap((seat) => deal.hands[seat]),
+    ...SEATS.filter((seat) => seat !== viewer).flatMap((seat) => deal.hands[seat]),
     ...deal.undealt,
   ];
   const leaked = hidden.filter((card) => seen.has(card));
-  if (leaked.length > 0) throw new Error(`INV-5 broken. ${view.seat} can see ${leaked.join(' ')}.`);
+  if (leaked.length > 0) throw new Error(`INV-5 broken. ${viewer} can see ${leaked.join(' ')}.`);
 
   const { stage } = deal;
   if (stage.name !== 'playing' && stage.name !== 'finished') return;
-  if (stage.trumpRevealed || stage.bidder === view.seat) return;
+  if (stage.trumpRevealed || stage.bidder === viewer) return;
   if (TRUMPS.some((trump) => seen.has(trump))) {
-    throw new Error(`INV-5 broken. ${view.seat} can see the choice of trump.`);
+    throw new Error(`INV-5 broken. ${viewer} can see the choice of trump.`);
   }
 }

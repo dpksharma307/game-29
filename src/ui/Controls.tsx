@@ -11,7 +11,7 @@ interface ControlsProps {
   onAct: (action: Action) => void;
 }
 
-/** What South can do now, apart from playing a card from the hand. */
+/** What the player can do now, apart from playing a card from the hand. */
 export function Controls({ view, actions, onAct }: ControlsProps) {
   const prompt = promptFor(view, actions);
   return (
@@ -91,7 +91,7 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
 }
 
 /**
- * Whether South is choosing a card while trump is hidden, but may not ask. The
+ * Whether the player is choosing a card while trump is hidden, but may not ask. The
  * button is then dimmed, and choosing it explains why (MSG-3, MSG-4).
  */
 function refusesToAsk({ deal }: SeatView, actions: readonly Action[]): boolean {

@@ -30,8 +30,9 @@ Settings are chosen before a match and fixed until it ends.
 
 ## Table and cards
 
-- **TABLE-1.** Four players sit at South, East, North and West. South and North are one team; East and West are the other. The human sits South.
+- **TABLE-1.** Four players sit at South, East, North and West. South and North are one team; East and West are the other. In a match against the computer, the person sits South.
 - **TABLE-2.** "Next player" means the next seat in the chosen direction. Counter-clockwise is S → E → N → W, so play passes to each player's right. Clockwise is S → W → N → E.
+- **TABLE-3.** Each player sees their own seat at the bottom of the table, their partner at the top, the next seat counter-clockwise on the right, and the other on the left. Seats keep their names.
 - **CARD-1.** The deck has 32 cards: 7, 8, 9, 10, J, Q, K, A in ♠ ♥ ♦ ♣.
 - **CARD-2.** In every suit, the rank from high to low is J, 9, A, 10, K, Q, 8, 7.
 - **CARD-3.** J is worth 3 points, 9 is worth 2, A and 10 are worth 1 each, and K, Q, 8 and 7 are worth 0. The deck totals 28.

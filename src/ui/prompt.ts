@@ -1,7 +1,7 @@
 import type { Action } from '../engine/actions';
 import type { SeatView } from '../engine/view';
 
-/** Tells South what to do now, or null while others play. */
+/** Tells the player what to do now, or null while others play. */
 export function promptFor({ deal }: SeatView, actions: readonly Action[]): string | null {
   if (actions.length === 0 || !deal) return null;
   const { stage } = deal;

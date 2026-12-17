@@ -21,9 +21,9 @@
   flex: 1;
   display: grid;
   grid-template:
-    'north north north' auto
-    'west center east' 1fr
-    'south south south' auto
+    'top top top' auto
+    'left center right' 1fr
+    'bottom bottom bottom' auto
     / minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
   align-items: center;
   gap: 0.375rem;
@@ -56,7 +56,7 @@
   text-align: center;
 }
 
-/* North and South have room to put their name and role on one line. */
+/* The seats at the top and bottom have room to put their name and role on one line. */
 .across {
   flex-flow: row wrap;
   justify-self: center;
@@ -100,9 +100,9 @@
 .trick {
   display: grid;
   grid-template:
-    '. north .' auto
-    'west . east' auto
-    '. south .' auto
+    '. top .' auto
+    'left . right' auto
+    '. bottom .' auto
     / 2.5rem 2.5rem 2.5rem;
   gap: 0.2rem 0.3rem;
   place-items: center;
@@ -117,19 +117,19 @@
 }
 
 /* A card comes from the side of its player. */
-.played[data-from='north'] {
+.played[data-from='top'] {
   --from-y: -3rem;
 }
 
-.played[data-from='south'] {
+.played[data-from='bottom'] {
   --from-y: 3rem;
 }
 
-.played[data-from='west'] {
+.played[data-from='left'] {
   --from-x: -3rem;
 }
 
-.played[data-from='east'] {
+.played[data-from='right'] {
   --from-x: 3rem;
 }
 

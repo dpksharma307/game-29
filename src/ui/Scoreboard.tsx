@@ -1,13 +1,14 @@
 import type { Seat, Team } from '../engine/seats';
 import type { SeatView } from '../engine/view';
 import styles from './Scoreboard.module.css';
+import { teamsFrom } from './seats';
 import { sixesFor } from './sixes';
-import { isRed, SEAT_NAMES, TEAM_NAMES, trumpText } from './text';
+import { compassName, isRed, teamName, trumpText } from './text';
 
 const signed = (points: number) => (points > 0 ? `+${String(points)}` : String(points));
 
-const bidText = (bid: number, seat: Seat) =>
-  `${String(bid)} by ${seat === 'south' ? 'you' : SEAT_NAMES[seat]}`;
+const bidText = (bid: number, seat: Seat, you: Seat) =>
+  `${String(bid)} by ${seat === you ? 'you' : compassName(seat)}`;
 
 /** After a pair, the old target is shown too. */
 const targetText = (target: number, bid: number) =>
@@ -30,16 +31,16 @@ function Sixes({ team, gamePoints }: { team: Team; gamePoints: number }) {
   );
 }
 
-/** The match score and the facts of the current deal. */
+/** The match score, with the player's own team first, and the facts of the current deal. */
 export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boolean }) {
   const stage = view.deal?.stage;
   const inPlay = stage?.name === 'playing' || stage?.name === 'finished' ? stage : null;
 
   let bid = 'None yet';
   if (stage?.name === 'auction') {
-    if (stage.highest) bid = bidText(stage.highest.bid, stage.highest.seat);
+    if (stage.highest) bid = bidText(stage.highest.bid, stage.highest.seat, view.seat);
   } else if (stage) {
-    bid = bidText(stage.bid, stage.bidder);
+    bid = bidText(stage.bid, stage.bidder, view.seat);
   }
 
   let trump = 'None yet';
@@ -61,9 +62,9 @@ export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boo
           </tr>
         </thead>
         <tbody>
-          {(['south-north', 'east-west'] as const).map((team) => (
+          {teamsFrom(view.seat).map((team) => (
             <tr key={team}>
-              <th scope="row">{TEAM_NAMES[team]}</th>
+              <th scope="row">{teamName(team, view.seat)}</th>
               <td>{inPlay ? inPlay.points[team] : 0}</td>
               <td>
                 <span className={styles.spoken}>{signed(view.gamePoints[team])}</span>

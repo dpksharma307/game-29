@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test';
 
 /** Opens the game with repeatable random numbers and timers that run 50 times faster. */
-export async function openGame(page: Page, seed: number, settings: readonly string[] = []) {
+export async function openGame(
+  page: Page,
+  seed: number,
+  settings: readonly string[] = [],
+  address = '/',
+) {
   await page.addInitScript(`{
     let state = ${String(seed)};
     crypto.getRandomValues = (array) => {
@@ -17,7 +22,7 @@ export async function openGame(page: Page, seed: number, settings: readonly stri
     const realSetTimeout = window.setTimeout.bind(window);
     window.setTimeout = (run, delay = 0, ...rest) => realSetTimeout(run, delay / 50, ...rest);
   }`);
-  await page.goto('/');
+  await page.goto(address);
   for (const name of settings) await page.getByRole('radio', { name, exact: true }).check();
   await page.getByRole('button', { name: 'Start match' }).click();
 }
