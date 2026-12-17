@@ -49,3 +49,10 @@
 .head button {
   padding: 0 1rem;
 }
+
+/* Beside the player's own seat. */
+.bottom {
+  top: auto;
+  right: 0.375rem;
+  bottom: 0.375rem;
+}

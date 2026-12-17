@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Seat } from '../engine/seats';
 import type { Settings } from '../engine/settings';
-import { seatsFrom, teamsFrom } from './seats';
+import { HouseRules } from './HouseRules';
+import { teamsFrom } from './seats';
 import styles from './StartScreen.module.css';
-import { compassName, teamName } from './text';
+import { teamName } from './text';
 
 interface StartScreenProps {
   /** Where the person will sit. */
@@ -14,13 +15,14 @@ interface StartScreenProps {
   /** Whether the browser allows saving. */
   saving: boolean;
   onStart: (settings: Settings) => void;
+  /** Opens the other way to play, where there is one. */
+  onFriends?: (() => void) | undefined;
 }
 
 /** Chooses the house rules for the next match (SET-1 to SET-3). */
-export function StartScreen({ you, lastUsed, damaged, saving, onStart }: StartScreenProps) {
+export function StartScreen({ you, lastUsed, damaged, saving, onStart, onFriends }: StartScreenProps) {
   const [settings, setSettings] = useState(lastUsed);
   const [own, others] = teamsFrom(you);
-  const [, right, , left] = seatsFrom(you);
   const page = useRef<HTMLElement>(null);
   // After a match, focus would otherwise be lost with the table.
   useEffect(() => {
@@ -29,7 +31,7 @@ export function StartScreen({ you, lastUsed, damaged, saving, onStart }: StartSc
   return (
     <main ref={page} className={styles.page} tabIndex={-1}>
       <h1>29</h1>
-      <p>{`${teamName(own, you)} play against ${teamName(others, you)}.`}</p>
+      <p>{`${teamName(own, { seat: you })} play against ${teamName(others, { seat: you })}.`}</p>
       {damaged && (
         <p className={styles.notice} role="alert">
           Your saved match could not be read, so it cannot go on. Please start a new one.
@@ -46,76 +48,18 @@ export function StartScreen({ you, lastUsed, damaged, saving, onStart }: StartSc
           onStart(settings);
         }}
       >
-        <Choice
-          legend="Minimum bid"
-          help="The lowest bid in an auction, and the lowest target after a pair."
-          options={[
-            { value: 16, label: '16' },
-            { value: 17, label: '17' },
-          ]}
-          chosen={settings.minimumBid}
-          onChoose={(minimumBid) => {
-            setSettings({ ...settings, minimumBid });
-          }}
-        />
-        <Choice
-          legend="Direction"
-          help={`Counter-clockwise, ${compassName(right)} plays after you. Clockwise, ${compassName(left)} does.`}
-          options={[
-            { value: 'counter-clockwise', label: 'Counter-clockwise' },
-            { value: 'clockwise', label: 'Clockwise' },
-          ]}
-          chosen={settings.direction}
-          onChoose={(direction) => {
-            setSettings({ ...settings, direction });
-          }}
-        />
-        <Choice
-          legend="Last-trick point"
-          help="One extra point for the last trick. A deal is then worth 29 points instead of 28."
-          options={[
-            { value: false, label: 'Off' },
-            { value: true, label: 'On' },
-          ]}
-          chosen={settings.lastTrickPoint}
-          onChoose={(lastTrickPoint) => {
-            setSettings({ ...settings, lastTrickPoint });
-          }}
-        />
-        <button type="submit">Start match</button>
+        <HouseRules you={you} settings={settings} onChange={setSettings} hasHelp />
+        {onFriends ? (
+          <div className={styles.ways}>
+            <button type="submit">Play with computer</button>
+            <button type="button" onClick={onFriends}>
+              Play with friends
+            </button>
+          </div>
+        ) : (
+          <button type="submit">Start match</button>
+        )}
       </form>
     </main>
-  );
-}
-
-interface ChoiceProps<T> {
-  legend: string;
-  help: string;
-  options: readonly { value: T; label: string }[];
-  chosen: T;
-  onChoose: (value: T) => void;
-}
-
-function Choice<const T>({ legend, help, options, chosen, onChoose }: ChoiceProps<T>) {
-  return (
-    <fieldset className={styles.choice}>
-      <legend>{legend}</legend>
-      <div className={styles.options}>
-        {options.map(({ value, label }) => (
-          <label key={label}>
-            <input
-              type="radio"
-              name={legend}
-              checked={value === chosen}
-              onChange={() => {
-                onChoose(value);
-              }}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p>{help}</p>
-    </fieldset>
   );
 }

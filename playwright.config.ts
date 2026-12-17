@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const url = 'http://localhost:4129';
+const tableServer = 'http://localhost:4130';
 
 export default defineConfig({
   testDir: 'tests/browser',
@@ -25,16 +26,27 @@ export default defineConfig({
       : []),
     { name: 'webkit', use: { browserName: 'webkit' }, testMatch: /engines/ },
   ],
-  webServer: {
+  webServer: [
+    {
     // The published build, and below /development/ the only build that can show the
-    // table from another seat. One server has both, because Vite allows one at a time.
+    // table from another seat or with friends. One server has both, because Vite allows one at a time.
     command: [
       'npm run build -- --outDir reports/site --emptyOutDir',
-      'NODE_ENV=development npm run build -- --outDir reports/site/development',
+      `VITE_TABLE_SERVER=${tableServer} NODE_ENV=development npm run build -- --outDir reports/site/development`,
       'npm run preview -- --outDir reports/site --port 4129 --strictPort',
     ].join(' && '),
     url,
     // Never test a server left over from an older build.
     reuseExistingServer: false,
-  },
+    },
+    {
+      // The table server, with shorter pauses and without limits for one address.
+      command: [
+        'npx wrangler dev --port 4130 --inspector-port 0 --persist-to reports/tables --log-level error',
+        `--var ORIGINS:${url} --var LIMITS:off --var SPEED:10`,
+      ].join(' '),
+      port: 4130,
+      reuseExistingServer: false,
+    },
+  ],
 });

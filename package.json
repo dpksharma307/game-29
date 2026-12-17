@@ -20,6 +20,7 @@
     "test:browser": "playwright test",
     "test:firefox": "FIREFOX=1 playwright test --project=firefox",
     "release": "sh scripts/release.sh",
+    "release:preview": "sh scripts/preview.sh",
     "check": "npm run typecheck && npm run lint && npm test && npm run rules -- --strict && npm run test:browser"
   },
   "dependencies": {

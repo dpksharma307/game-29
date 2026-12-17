@@ -3,6 +3,7 @@ import type { Card, Suit, Trump } from '../engine/cards';
 import type { Seat, Team } from '../engine/seats';
 import type { Settings } from '../engine/settings';
 import type { FinishedView } from '../engine/view';
+import type { Phrase } from '../match/protocol';
 import { membersOf, teamsFrom } from './seats';
 
 const SEAT_NAMES: Readonly<Record<Seat, string>> = {
@@ -12,17 +13,46 @@ const SEAT_NAMES: Readonly<Record<Seat, string>> = {
   west: 'West',
 };
 
+/** Who is looking, and what the people at the table are called. */
+export interface Viewer {
+  readonly seat: Seat;
+  /** Online, the names of the people. Bots have none. */
+  readonly names?: Names;
+}
+
+export type Names = Readonly<Partial<Record<Seat, string>>>;
+
 /** The name on the table, which is the same for everyone. */
 export const compassName = (seat: Seat) => SEAT_NAMES[seat];
 
+/** Keeps a name that is written from right to left from turning the words around it. */
+const isolated = (name: string) =>
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(name)
+    ? `\u2068${name}\u2069`
+    : name;
+
+/** A person's name, or the seat of a bot. */
+const callName = (seat: Seat, { names }: Viewer) => {
+  const name = names?.[seat];
+  return name === undefined ? SEAT_NAMES[seat] : isolated(name);
+};
+
+/** What stands at a seat: "East", or online "Asha, East" and "East, Bot". */
+export function seatLabel(seat: Seat, names?: Names): string {
+  if (!names) return SEAT_NAMES[seat];
+  const name = names[seat];
+  return name === undefined ? `${SEAT_NAMES[seat]}, Bot` : `${isolated(name)}, ${SEAT_NAMES[seat]}`;
+}
+
 /** What a player calls a seat: "You" for their own. */
-export const seatName = (seat: Seat, you: Seat) => (seat === you ? 'You' : SEAT_NAMES[seat]);
+export const seatName = (seat: Seat, viewer: Viewer) =>
+  seat === viewer.seat ? 'You' : callName(seat, viewer);
 
 /** "You and North" for your own team, but "East and West" for the other. */
-export function teamName(team: Team, you: Seat): string {
+export function teamName(team: Team, viewer: Viewer): string {
   const members = membersOf(team);
   // You are named first, wherever you sit.
-  const others = members.filter((seat) => seat !== you).map(compassName);
+  const others = members.filter((seat) => seat !== viewer.seat).map((seat) => callName(seat, viewer));
   return (others.length < members.length ? ['You', ...others] : others).join(' and ');
 }
 
@@ -59,12 +89,12 @@ export function cardName(card: Card): string {
 }
 
 /** "You bid", but "East bids". */
-const says = (seat: Seat, you: Seat, verb: string) =>
-  `${seatName(seat, you)} ${seat === you ? verb : /(s|ss|sh|ch)$/.test(verb) ? `${verb}es` : `${verb}s`}`;
+const says = (seat: Seat, you: Viewer, verb: string) =>
+  `${seatName(seat, you)} ${seat === you.seat ? verb : /(s|ss|sh|ch)$/.test(verb) ? `${verb}es` : `${verb}s`}`;
 
 export const pointsText = (points: number) => `${String(points)} ${points === 1 ? 'point' : 'points'}`;
 
-export function eventText(event: GameEvent, you: Seat): string {
+export function eventText(event: GameEvent, you: Viewer): string {
   switch (event.type) {
     case 'bid':
       return `${says(event.seat, you, 'bid')} ${String(event.bid)}.`;
@@ -99,7 +129,7 @@ export const inWords = (text: string): string =>
     .replace(/\bK and Q\b/g, 'King and Queen');
 
 /** What a screen reader says about an event, including those explained by the result panel. */
-export function spokenText(event: GameEvent, you: Seat): string {
+export function spokenText(event: GameEvent, you: Viewer): string {
   switch (event.type) {
     case 'deal-scored':
       return `Bid ${event.made ? 'made' : 'failed'}. ${teamName(event.team, you)} needed ${String(event.target)} and took ${pointsText(event.points)}.`;
@@ -113,14 +143,14 @@ export function spokenText(event: GameEvent, you: Seat): string {
 }
 
 /** The news line while the coin is in the air. It must not name trump yet. */
-export const askingText = (seat: Seat, you: Seat): string => `${says(seat, you, 'ask')} for trump…`;
+export const askingText = (seat: Seat, you: Viewer): string => `${says(seat, you, 'ask')} for trump…`;
 
 /** What the coin shows. The bidder chose it earlier, so it does not say that chance did. */
 export const revealText = (trump: Trump): string =>
   trump === 'joker' ? 'Joker: no suit is trump' : `Trump is ${SUIT_NAMES[trump]}`;
 
 /** Explains how a finished deal was scored. */
-export function resultText(settings: Settings, stage: FinishedView, you: Seat): string {
+export function resultText(settings: Settings, stage: FinishedView, you: Viewer): string {
   if (stage.outcome === 'cancelled') {
     return 'Nobody asked for trump, so the score does not change. The same player deals again.';
   }
@@ -145,3 +175,14 @@ export function resultText(settings: Settings, stage: FinishedView, you: Seat): 
   }
   return sentences.join(' ');
 }
+
+const PHRASE_TEXTS: Readonly<Record<Phrase, string>> = {
+  'good-luck': 'Good luck!',
+  'well-played': 'Well played!',
+  'thank-you': 'Thank you!',
+  sorry: 'Sorry!',
+  'one-moment': 'One moment, please',
+  'good-game': 'Good game!',
+};
+
+export const phraseText = (phrase: Phrase) => PHRASE_TEXTS[phrase];

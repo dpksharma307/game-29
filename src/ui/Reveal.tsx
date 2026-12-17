@@ -1,14 +1,14 @@
 import type { Trump } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import styles from './Reveal.module.css';
-import { isRed, revealText, seatName, trumpText } from './text';
+import { isRed, revealText, seatName, trumpText, type Viewer } from './text';
 
 interface RevealProps {
   trump: Trump;
   /** Who asked. */
   seat: Seat;
   /** Who is looking. */
-  you: Seat;
+  you: Viewer;
 }
 
 /**

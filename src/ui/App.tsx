@@ -1,52 +1,59 @@
-import { useEffect, useState } from 'react';
-import type { Settings } from '../engine/settings';
+import { useSyncExternalStore } from 'react';
+import { isTableId } from '../match/protocol';
 import { Saves } from '../match/saves';
-import { GameSession, openSavedMatch } from '../match/session';
-import { seatFromAddress } from './seats';
-import { StartScreen } from './StartScreen';
-import { Table } from './Table';
+import { Computer } from './Computer';
+import { CreateTable } from './friends/CreateTable';
+import { FriendsTable } from './friends/FriendsTable';
+import { TABLE_SERVER } from './friends/server';
 
 const saves = new Saves();
 
-/**
- * A person plays the computer from South. While developing, an address such as
- * `?seat=west` shows the table from another seat. The published game ignores it.
- */
-const seat = import.meta.env.DEV ? seatFromAddress(location.search) : 'south';
+/** The part of the address after "#" tells what is open, so that a link can lead to a table. */
+const FRIENDS = '#friends';
+const TABLE = '#table=';
 
-/** Goes on with the saved match, or lets the player start one. */
+const subscribe = (listener: () => void) => {
+  addEventListener('hashchange', listener);
+  return () => {
+    removeEventListener('hashchange', listener);
+  };
+};
+
+const open = (place: string) => {
+  location.hash = place;
+};
+
+/** Plays with the computer, or with friends where that is available. */
 export function App() {
-  const [{ session, damaged }, setMatch] = useState(() => openSavedMatch(saves, seat));
+  const place = useSyncExternalStore(subscribe, () => location.hash);
+  const server = TABLE_SERVER;
+  if (!server) return <Computer saves={saves} />;
 
-  useEffect(() => {
-    session?.start();
-    return () => {
-      session?.stop();
-    };
-  }, [session]);
-
-  if (!session) {
+  const goHome = () => {
+    open('');
+  };
+  const table = place.startsWith(TABLE) ? place.slice(TABLE.length) : null;
+  if (isTableId(table)) {
+    return <FriendsTable key={table} server={server} table={table} saves={saves} onLeave={goHome} />;
+  }
+  if (place === FRIENDS) {
     return (
-      <StartScreen
-        you={seat}
-        lastUsed={saves.loadSettings()}
-        damaged={damaged}
-        saving={saves.working}
-        onStart={(settings: Settings) => {
-          saves.saveSettings(settings);
-          setMatch({ session: new GameSession({ seat, settings, saves }), damaged: false });
+      <CreateTable
+        server={server}
+        saves={saves}
+        onCreated={(created) => {
+          // Going back from the table leads to the start, not here.
+          location.replace(`${TABLE}${created}`);
         }}
+        onLeave={goHome}
       />
     );
   }
   return (
-    <Table
-      session={session}
-      isSaving={() => saves.working}
-      onLeave={() => {
-        session.stop();
-        saves.clearMatch();
-        setMatch({ session: null, damaged: false });
+    <Computer
+      saves={saves}
+      onFriends={() => {
+        open(FRIENDS);
       }}
     />
   );

@@ -91,11 +91,11 @@ export class Saves {
   }
 
   /** Whether the ready-made messages of others are hidden. */
-  get hidesMessages(): boolean {
+  loadHidesMessages(): boolean {
     return this.#read(HIDES_MESSAGES) === 'yes';
   }
 
-  set hidesMessages(hides: boolean) {
+  saveHidesMessages(hides: boolean): void {
     this.#write(HIDES_MESSAGES, hides ? 'yes' : 'no');
   }
 

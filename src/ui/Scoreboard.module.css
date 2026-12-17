@@ -19,6 +19,15 @@
   text-align: left;
 }
 
+/* Online, a team has a line for each name, and a long name is cut off. It is whole at its seat. */
+.member {
+  display: block;
+  max-width: 6.75rem;
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+
 .scores td {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -33,6 +42,7 @@
 
 .facts {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: space-between;
   min-width: 0;
   margin: 0;
@@ -47,8 +57,11 @@
 }
 
 .facts dd {
+  max-width: 100%;
   margin: 0;
+  overflow: hidden;
   font-weight: 700;
+  text-overflow: ellipsis;
 }
 
 /* Read aloud instead of the sixes. */

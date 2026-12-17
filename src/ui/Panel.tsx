@@ -4,9 +4,9 @@ import styles from './Panel.module.css';
 interface PanelProps {
   title: string;
   /** Which corner of the table the button is in. */
-  corner: 'left' | 'right';
-  onOpen: () => void;
-  onClose: () => void;
+  corner: 'left' | 'right' | 'bottom';
+  onOpen?: () => void;
+  onClose?: () => void;
   children: ReactNode;
 }
 
@@ -22,7 +22,7 @@ export function Panel({ title, corner, onOpen, onClose, children }: PanelProps) 
         aria-haspopup="dialog"
         onClick={() => {
           dialog.current?.showModal();
-          onOpen();
+          onOpen?.();
         }}
       >
         {title}

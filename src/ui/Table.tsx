@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Action } from '../engine/actions';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Action, Refusal } from '../engine/actions';
 import type { Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import type { SeatView } from '../engine/view';
-import type { GameSession } from '../match/session';
+import type { Said } from '../match/online';
+import type { Snapshot } from '../match/session';
 import { Announcer } from './Announcer';
 import { CardFace } from './CardFace';
 import { Controls } from './Controls';
@@ -13,11 +14,10 @@ import { messageText } from './messages';
 import { promptFor } from './prompt';
 import { Panel } from './Panel';
 import { Reveal } from './Reveal';
-import { Rules } from './Rules';
 import { Scoreboard } from './Scoreboard';
 import { positionOf, seatsFrom, type Position } from './seats';
 import styles from './Table.module.css';
-import { askingText, compassName, eventText, seatName } from './text';
+import { askingText, eventText, phraseText, seatLabel, seatName, type Names, type Viewer } from './text';
 
 const ROLES: Readonly<Record<Position, string>> = {
   bottom: 'You',
@@ -26,20 +26,56 @@ const ROLES: Readonly<Record<Position, string>> = {
   left: 'Opponent',
 };
 
-interface TableProps {
-  session: GameSession;
-  /** Whether the match is being saved. */
-  isSaving: () => boolean;
-  /** Ends this match, finished or not, and goes back to the start screen. */
-  onLeave: () => void;
+/** What only an online table shows. */
+export interface OnlineExtras {
+  /** The names of the people. Bots have none. */
+  names: Names;
+  /** Who is not connected at the moment. */
+  away: readonly Seat[];
+  /** Who is ready for the next deal. */
+  ready: readonly Seat[];
+  said: readonly Said[];
+  /** Why the last action was not allowed. */
+  refusal: Refusal | null;
+  /** Whether this player's own connection is lost. */
+  isLost: boolean;
+  /** The panel with the ready-made messages. */
+  phrases: ReactNode;
 }
 
-export function Table({ session, isSaving, onLeave }: TableProps) {
-  const { view, hand, actions, trick, trickWinner, reveal, lastTrick, events, dealEvents } = useSyncExternalStore(
-    session.subscribe,
-    session.getSnapshot,
-  );
-  const [message, setMessage] = useState<string | null>(null);
+interface TableProps {
+  snapshot: Snapshot;
+  /** Carries out an action. It may return at once why the action is illegal. */
+  onAct: (action: Action) => Refusal | null;
+  /** Called while a panel covers the table, and after it. */
+  onPause?: () => void;
+  onResume?: () => void;
+  /** What the rules panel shows. */
+  rules: ReactNode;
+  /** The buttons below the result of a deal. */
+  resultActions: ReactNode;
+  online?: OnlineExtras;
+}
+
+const nothing = () => undefined;
+
+export function Table({
+  snapshot,
+  onAct,
+  onPause = nothing,
+  onResume = nothing,
+  rules,
+  resultActions,
+  online,
+}: TableProps) {
+  const { view, hand, trick, trickWinner, reveal, lastTrick, events, dealEvents } = snapshot;
+  // Without a connection nothing can be done, so nothing is offered.
+  const actions = online?.isLost ? [] : snapshot.actions;
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const shownRefusal = online?.refusal ?? refusal;
+
+  const stage = view.deal?.stage;
+  const result = stage?.name === 'finished' && !trickWinner ? stage : null;
 
   // Once the player acts, the button that was used is gone, and keyboard focus with it.
   // It then moves to the area with the next buttons. It moves only then, because
@@ -48,41 +84,30 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
   const hasActed = useRef(true);
   useEffect(() => {
     if (hasActed.current && document.activeElement === document.body) controls.current?.focus();
-    hasActed.current = false;
-  });
+    // Moving on from a result may take until the others are ready too.
+    if (!result) hasActed.current = false;
+    // Online, the answer to an action comes later, with a new snapshot.
+  }, [snapshot, result]);
 
-  const startDeal = () => {
-    hasActed.current = true;
-    session.startDeal();
-  };
   const act = (action: Action) => {
     hasActed.current = true;
-    const refusal = session.act(action);
-    setMessage(refusal && messageText(refusal));
+    setRefusal(onAct(action));
   };
 
-  // Nobody plays while a panel covers the table.
-  const pause = () => {
-    session.stop();
-  };
-  const resume = () => {
-    session.start();
-  };
-
-  const you = view.seat;
-  const stage = view.deal?.stage;
-  const result = stage?.name === 'finished' && !trickWinner ? stage : null;
+  const you: Viewer = { seat: view.seat, ...(online && { names: online.names }) };
+  // Online, names take more room, so a table without cards gives up its space for them.
+  const hasNoCards = online !== undefined && stage?.name !== 'playing' && trick.length === 0;
   const toAct = trickWinner ? null : turnOf(view);
 
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>29</h1>
-      <Scoreboard view={view} revealing={reveal !== null} />
+      <Scoreboard view={view} you={you} revealing={reveal !== null} />
 
       <div className={styles.table}>
         <ul role="list" className={styles.seats} aria-label="Card table">
-          {seatsFrom(you).map((seat) => {
-            const position = positionOf(seat, you);
+          {seatsFrom(you.seat).map((seat) => {
+            const position = positionOf(seat, you.seat);
             return (
               <li
                 key={seat}
@@ -90,23 +115,37 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
                 style={{ gridArea: position }}
                 aria-current={seat === toAct ? 'step' : undefined}
               >
-                <span className={styles.name}>{compassName(seat)}</span>
-                <span>{ROLES[position]}</span>
-                <span className={styles.note}>
-                  {seatNotes(view, seat, seat === toAct, seat === trickWinner)}
+                <SeatLabel seat={seat} names={online?.names} />
+                {/* Online, names need the room, and the scoreboard shows the teams. */}
+                <span className={online && ROLES[position] === 'Opponent' ? styles.spoken : undefined}>
+                  {ROLES[position]}
                 </span>
+                <span className={styles.note}>
+                  {[
+                    ...onlineNotes(seat, result !== null, online),
+                    ...seatNotes(view, seat, seat === toAct, seat === trickWinner),
+                  ].join(' · ')}
+                </span>
+                {online?.said
+                  .filter((said) => said.seat === seat)
+                  .map(({ id, phrase }) => (
+                    // Read aloud by the announcer.
+                    <span key={id} className={styles.bubble} aria-hidden="true">
+                      {phraseText(phrase)}
+                    </span>
+                  ))}
               </li>
             );
           })}
         </ul>
-        <div className={styles.center} data-empty={result !== null}>
+        <div className={styles.center} data-empty={result !== null || hasNoCards}>
           <div className={styles.trick} role="group" aria-label="Current trick">
             {trick.map(({ seat, card }) => (
               <div
                 key={seat}
                 className={`${styles.played ?? ''} ${seat === trickWinner ? (styles.winner ?? '') : ''}`}
-                data-from={positionOf(seat, you)}
-                style={{ gridArea: positionOf(seat, you) }}
+                data-from={positionOf(seat, you.seat)}
+                style={{ gridArea: positionOf(seat, you.seat) }}
               >
                 <CardFace card={card} playedBy={seatName(seat, you)} />
               </div>
@@ -114,28 +153,38 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
           </div>
         </div>
         {reveal && <Reveal trump={reveal.trump} seat={reveal.seat} you={you} />}
-        <Panel title="Rules" corner="left" onOpen={pause} onClose={resume}>
-          <Rules settings={view.settings} saving={isSaving()} onLeave={onLeave} />
+        <Panel title="Rules" corner="left" onOpen={onPause} onClose={onResume}>
+          {rules}
         </Panel>
         {lastTrick && (
-          <Panel title="Last trick" corner="right" onOpen={pause} onClose={resume}>
+          <Panel title="Last trick" corner="right" onOpen={onPause} onClose={onResume}>
             <LastTrick trick={lastTrick} you={you} />
           </Panel>
         )}
+        {online?.phrases}
       </div>
 
-      <div className={styles.news}>
-        {message ? (
+      <div className={styles.news} data-short={online !== undefined && result !== null}>
+        {online?.isLost ? (
           <p className={styles.message} role="alert">
-            {message}
+            The connection is lost. Connecting again…
           </p>
-        ) : (
+        ) : shownRefusal ? (
+          <p className={styles.message} role="alert">
+            {messageText(shownRefusal)}
+          </p>
+        ) : online && result ? null : (
           <p>{reveal
               ? askingText(reveal.seat, you)
               : events.map((event) => eventText(event, you)).join(' ')}</p>
         )}
       </div>
-      <Announcer dealEvents={dealEvents} you={you} prompt={result ? null : promptFor(view, actions)} />
+      <Announcer
+        dealEvents={dealEvents}
+        you={you}
+        prompt={result ? null : promptFor(view, actions)}
+        {...(online && { said: online.said })}
+      />
 
       <div
         ref={controls}
@@ -145,12 +194,15 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
         tabIndex={-1}
       >
         {result ? (
-          <DealResult
-            view={view}
-            stage={result}
-            onNextDeal={startDeal}
-            onNewMatch={onLeave}
-          />
+          <div
+            onClickCapture={() => {
+              hasActed.current = true;
+            }}
+          >
+            <DealResult view={view} you={you} stage={result}>
+              {resultActions}
+            </DealResult>
+          </div>
         ) : (
           <>
             <Controls view={view} actions={actions} onAct={act} />
@@ -192,6 +244,22 @@ function Hand({ hand, actions, onPlay }: HandProps) {
   );
 }
 
+/** "East", or online a name that is cut off if it is long, and then the seat. */
+function SeatLabel({ seat, names }: { seat: Seat; names: Names | undefined }) {
+  const [name, ...rest] = seatLabel(seat, names).split(/, (?=[A-Z][a-z]+$)/);
+  return (
+    <>
+      <span className={styles.name}>{name}</span>
+      {rest.length > 0 && (
+        <span>
+          <span className={styles.spoken}>, </span>
+          {rest}
+        </span>
+      )}
+    </>
+  );
+}
+
 function seatClass(position: Position, active: boolean): string {
   const across = position === 'top' || position === 'bottom';
   return [styles.seat, across && styles.across, active && styles.active].filter(Boolean).join(' ');
@@ -203,9 +271,15 @@ function turnOf({ deal }: SeatView): Seat | null {
   return stage?.name === 'choosing-trump' ? stage.bidder : null;
 }
 
-function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean): string {
+/** What others should know about a person besides the game. */
+function onlineNotes(seat: Seat, hasResult: boolean, online?: OnlineExtras): string[] {
+  if (online?.away.includes(seat)) return ['Away'];
+  return hasResult && online?.ready.includes(seat) ? ['Ready'] : [];
+}
+
+function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean): string[] {
   const stage = view.deal?.stage;
-  if (!stage) return '';
+  if (!stage) return [];
   const notes: string[] = [];
   if (wonTrick) notes.push('Won the trick');
   if (isTurn) notes.push(seat === view.seat ? 'Your turn' : 'Thinking…');
@@ -219,5 +293,5 @@ function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolea
     notes.push('Pair');
   }
   if (view.dealer === seat) notes.push('Dealer');
-  return notes.join(' · ');
+  return notes;
 }

@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors, openGame, playUntil, usable } from './support';
+import { breaches, collectErrors, openGame, playUntil, usable } from './support';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name });
 
@@ -52,14 +51,6 @@ test('cards on the table say who played them', async ({ page }) => {
   await playUntil(page, async () => (await played.count()) > 0);
   await expect(played.first()).toHaveAccessibleName(/ of \w+, played by (You|East|North|West)$/);
 });
-
-/** Breaches of WCAG 2 A and AA, each with the elements concerned. */
-async function breaches(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' | ')}`);
-}
 
 test('contrast and names meet WCAG AA on every screen', async ({ page }) => {
   test.setTimeout(60_000);

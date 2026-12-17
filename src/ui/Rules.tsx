@@ -1,15 +1,20 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Settings } from '../engine/settings';
 import styles from './Rules.module.css';
 
 interface RulesProps {
   settings: Settings;
-  saving: boolean;
+  /** Something to say about this match, such as that it is not saved. */
+  notice?: string | undefined;
+  /** What leaving means. */
+  leaveText: string;
   onLeave: () => void;
+  /** More to do with this match. */
+  children?: ReactNode;
 }
 
 /** The house rules of this match, a summary of the game, and the way out. */
-export function Rules({ settings, saving, onLeave }: RulesProps) {
+export function Rules({ settings, notice, leaveText, onLeave, children }: RulesProps) {
   const [leaving, setLeaving] = useState(false);
   const { minimumBid, direction, lastTrickPoint, matchLength } = settings;
   const total = lastTrickPoint ? 29 : 28;
@@ -22,7 +27,8 @@ export function Rules({ settings, saving, onLeave }: RulesProps) {
         <li>Last-trick point: {lastTrickPoint ? 'on' : 'off'}</li>
         <li>Match: first to {matchLength}</li>
       </ul>
-      {!saving && <p>This match is not being saved, because the browser does not allow it.</p>}
+      {notice && <p>{notice}</p>}
+      {children}
 
       <h3>Cards</h3>
       <p>
@@ -70,7 +76,7 @@ export function Rules({ settings, saving, onLeave }: RulesProps) {
       <div className={styles.leave}>
         {leaving ? (
           <>
-            <p>Leave this match? Nobody wins or loses it, and you cannot come back to it.</p>
+            <p>{leaveText}</p>
             <button type="button" onClick={onLeave}>
               Yes, leave
             </button>

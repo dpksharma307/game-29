@@ -21,8 +21,8 @@ test.each(SEATS)('MATCH-6: from %s, the own team comes first and keeps its name'
   const [own, other] = teamsFrom(you);
   expect(own).toBe(teamOf(you));
   expect(other).not.toBe(own);
-  expect(teamName(own, you)).toMatch(/^You and /);
-  expect(teamName(other, you)).not.toContain('You');
+  expect(teamName(own, { seat: you })).toMatch(/^You and /);
+  expect(teamName(other, { seat: you })).not.toContain('You');
 });
 
 test.each<[Seat, string, string]>([
@@ -31,14 +31,15 @@ test.each<[Seat, string, string]>([
   ['north', 'You and South', 'East and West'],
   ['west', 'You and East', 'South and North'],
 ])('from %s the teams are "%s" and "%s"', (you, own, other) => {
-  expect(teamsFrom(you).map((team) => teamName(team, you))).toEqual([own, other]);
+  expect(teamsFrom(you).map((team) => teamName(team, { seat: you }))).toEqual([own, other]);
 });
 
 test.each(SEATS)('%s is "You" only to themselves', (seat) => {
-  for (const you of SEATS) {
+  for (const viewer of SEATS) {
+    const you = { seat: viewer };
     const name = seatName(seat, you);
-    expect(name === 'You').toBe(seat === you);
-    const verb = seat === you ? '' : 's';
+    expect(name === 'You').toBe(seat === viewer);
+    const verb = seat === viewer ? '' : 's';
     expect(eventText({ type: 'bid', seat, bid: 18 }, you)).toBe(`${name} bid${verb} 18.`);
     expect(askingText(seat, you)).toBe(`${name} ask${verb} for trump…`);
     expect(spokenText({ type: 'card-played', seat, card: 'J♠' }, you)).toBe(
@@ -61,14 +62,14 @@ test('a result reads right from West, whose partner is East', () => {
     outcome: 'made',
     gamePoints: 1,
   };
-  const text = (you: Seat) => resultText(DEFAULT_SETTINGS, stage, you);
+  const text = (you: Seat) => resultText(DEFAULT_SETTINGS, stage, { seat: you });
   expect(text('west')).toContain('You and East needed 18 and took 21 points');
   expect(text('west')).toContain('South and North took 7.');
   expect(text('west')).toContain('South declared a pair');
   expect(text('south')).toContain('East and West needed 18 and took 21 points');
   expect(text('south')).toContain('You declared a pair');
   expect(
-    spokenText({ type: 'match-won', team: 'east-west' }, 'east'),
+    spokenText({ type: 'match-won', team: 'east-west' }, { seat: 'east' }),
   ).toBe('You and West win the match.');
 });
 

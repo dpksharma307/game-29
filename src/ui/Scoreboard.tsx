@@ -1,14 +1,14 @@
 import type { Seat, Team } from '../engine/seats';
 import type { SeatView } from '../engine/view';
 import styles from './Scoreboard.module.css';
-import { teamsFrom } from './seats';
+import { membersOf, teamsFrom } from './seats';
 import { sixesFor } from './sixes';
-import { compassName, isRed, teamName, trumpText } from './text';
+import { isRed, seatName, teamName, trumpText, type Viewer } from './text';
 
 const signed = (points: number) => (points > 0 ? `+${String(points)}` : String(points));
 
-const bidText = (bid: number, seat: Seat, you: Seat) =>
-  `${String(bid)} by ${seat === you ? 'you' : compassName(seat)}`;
+const bidText = (bid: number, seat: Seat, you: Viewer) =>
+  `${String(bid)} by ${seat === you.seat ? 'you' : seatName(seat, you)}`;
 
 /** After a pair, the old target is shown too. */
 const targetText = (target: number, bid: number) =>
@@ -44,16 +44,36 @@ function Sixes({ team, gamePoints, matchLength }: SixesProps) {
   );
 }
 
+/** Names need a line each. Seats, as in a match against the computer, fit on one. */
+function TeamName({ team, you }: { team: Team; you: Viewer }) {
+  const name = teamName(team, you);
+  if (!you.names) return name;
+  const [first, second] = membersOf(team);
+  const [one, other] = second === you.seat ? [second, first] : [first, second];
+  return (
+    <>
+      <span className={styles.member}>{seatName(one, you)} </span>
+      <span className={styles.member}>and {seatName(other, you)}</span>
+    </>
+  );
+}
+
+interface ScoreboardProps {
+  view: SeatView;
+  you: Viewer;
+  revealing: boolean;
+}
+
 /** The match score, with the player's own team first, and the facts of the current deal. */
-export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boolean }) {
+export function Scoreboard({ view, you, revealing }: ScoreboardProps) {
   const stage = view.deal?.stage;
   const inPlay = stage?.name === 'playing' || stage?.name === 'finished' ? stage : null;
 
   let bid = 'None yet';
   if (stage?.name === 'auction') {
-    if (stage.highest) bid = bidText(stage.highest.bid, stage.highest.seat, view.seat);
+    if (stage.highest) bid = bidText(stage.highest.bid, stage.highest.seat, you);
   } else if (stage) {
-    bid = bidText(stage.bid, stage.bidder, view.seat);
+    bid = bidText(stage.bid, stage.bidder, you);
   }
 
   let trump = 'None yet';
@@ -77,7 +97,9 @@ export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boo
         <tbody>
           {teamsFrom(view.seat).map((team) => (
             <tr key={team}>
-              <th scope="row">{teamName(team, view.seat)}</th>
+              <th scope="row">
+                <TeamName team={team} you={you} />
+              </th>
               <td>{inPlay ? inPlay.points[team] : 0}</td>
               <td>
                 <span className={styles.spoken}>{signed(view.gamePoints[team])}</span>

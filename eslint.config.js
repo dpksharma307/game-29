@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint';
 import { folderLimits } from './scripts/folder-limits.ts';
 
 export default defineConfig(
-  globalIgnores(['dist', 'reports', 'test-results', 'playwright-report']),
+  globalIgnores(['dist', '.wrangler', 'reports', 'test-results', 'playwright-report']),
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,
   {

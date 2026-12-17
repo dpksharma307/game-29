@@ -246,7 +246,7 @@ test('SET-5: online the match length is 3, unless the host chose another before'
   expect(saves.loadHost()).toEqual({ name: 'Asha', settings: { ...DEFAULT_SETTINGS, matchLength: 6, minimumBid: 17 } });
   // Playing the computer is always to 6.
   expect(saves.loadSettings().matchLength).toBe(6);
-  expect(saves.hidesMessages).toBe(false);
-  saves.hidesMessages = true;
-  expect(saves.hidesMessages).toBe(true);
+  expect(saves.loadHidesMessages()).toBe(false);
+  saves.saveHidesMessages(true);
+  expect(saves.loadHidesMessages()).toBe(true);
 });

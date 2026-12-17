@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
 /** Opens the game with repeatable random numbers and timers that run 50 times faster. */
@@ -24,7 +25,7 @@ export async function openGame(
   }`);
   await page.goto(address);
   for (const name of settings) await page.getByRole('radio', { name, exact: true }).check();
-  await page.getByRole('button', { name: 'Start match' }).click();
+  await page.getByRole('button', { name: /^(Start match|Play with computer)$/ }).click();
 }
 
 export function collectErrors(page: Page): string[] {
@@ -73,3 +74,11 @@ export const overlaps = (page: Page) =>
           Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 0.5)
         .map((b) => a.name + ' / ' + b.name));
   }`);
+
+/** Breaches of WCAG 2 A and AA, each with the elements concerned. */
+export async function breaches(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  return violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(' | ')}`);
+}
