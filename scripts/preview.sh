@@ -8,10 +8,10 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+sh scripts/check-server.sh
 npm run check
 folder=reports/preview
-VITE_TABLE_SERVER=https://game-29-tables.game-29.workers.dev \
-  npm run build -- --outDir "$folder" --emptyOutDir
+npm run build -- --mode release --outDir "$folder" --emptyOutDir
 
 # Puts the built files into a copy of what is published now, without touching the current branch.
 git fetch --quiet origin gh-pages

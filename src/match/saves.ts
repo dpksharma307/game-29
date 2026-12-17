@@ -13,7 +13,7 @@ const KEYS = '29.friends.keys';
 const FRIENDS_DEFAULTS: Settings = { ...DEFAULT_SETTINGS, matchLength: 3 };
 
 /** How many tables a device can go back to. Tables do not live longer than a day or so. */
-const MOST_KEYS = 20;
+export const MOST_KEYS = 20;
 
 interface TableKey {
   readonly table: string;

@@ -187,6 +187,8 @@ See `specs/features/16-staying-connected/`.
 - Say in the game what the server stores, and for how long.
 - Play with friends and family, and fix what they run into.
 
+See `specs/features/17-online-release/`.
+
 **Accept when:** a group who know 29 finish a match online without asking for help.
 
 ## Later

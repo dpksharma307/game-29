@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 17: Online release
+
+- The published game offers "Play with friends".
+- "What is stored?" explains what the server keeps about a table and for how long.
+- A release stops if the table server does not answer.
+
 ## Phase 16: Staying connected
 
 - At an online table each turn has 30 seconds, or 60 if the host chooses so (SET-6). Everyone sees the time left. When it is up, a bot plays that turn, and in the auction it passes.

@@ -8,8 +8,9 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+sh scripts/check-server.sh
 npm run check
-npm run build
+npm run build -- --mode release
 touch dist/.nojekyll
 
 # Commits the built files without touching the current branch or its files.

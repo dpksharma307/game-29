@@ -95,6 +95,11 @@ export const PROTOCOL = 'game-29';
 export const PING = 'ping';
 export const PONG = 'pong';
 
+/** How long a table is kept after its last move, in hours. */
+export const KEPT_HOURS = 24;
+/** How long a table is kept if its match is never started. */
+export const KEPT_HOURS_UNSTARTED = 1;
+
 /** Why the server closed a connection. */
 export const CLOSE = {
   /** The same player has connected again, for example in another window. */

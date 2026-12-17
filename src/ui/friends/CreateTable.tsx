@@ -7,6 +7,7 @@ import { HouseRules } from '../HouseRules';
 import styles from './friends.module.css';
 import { NameField } from './NameField';
 import { Page } from './Page';
+import { Stored } from './Stored';
 import { problemText, troubleText } from './texts';
 
 interface CreateTableProps {
@@ -21,6 +22,7 @@ export function CreateTable({ server, saves, onCreated, onLeave }: CreateTablePr
   const [{ name, settings }, setHost] = useState(() => saves.loadHost());
   const [problem, setProblem] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [isReading, setIsReading] = useState(false);
 
   const create = async () => {
     const usable = usableName(name);
@@ -42,6 +44,15 @@ export function CreateTable({ server, saves, onCreated, onLeave }: CreateTablePr
     onCreated(result.table);
   };
 
+  if (isReading) {
+    return (
+      <Stored
+        onBack={() => {
+          setIsReading(false);
+        }}
+      />
+    );
+  }
   return (
     <Page title="Play with friends">
       <form
@@ -74,9 +85,20 @@ export function CreateTable({ server, saves, onCreated, onLeave }: CreateTablePr
           {isCreating ? 'Creating…' : 'Create table'}
         </button>
       </form>
-      <button type="button" className={styles.quiet} onClick={onLeave}>
-        Back
-      </button>
+      <div className={styles.ways}>
+        <button type="button" className={styles.quiet} onClick={onLeave}>
+          Back
+        </button>
+        <button
+          type="button"
+          className={styles.quiet}
+          onClick={() => {
+            setIsReading(true);
+          }}
+        >
+          What is stored?
+        </button>
+      </div>
     </Page>
   );
 }

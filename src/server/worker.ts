@@ -4,6 +4,8 @@ import type { Settings } from '../engine/settings';
 import {
   CLOSE,
   isKey,
+  KEPT_HOURS,
+  KEPT_HOURS_UNSTARTED,
   PING,
   PONG,
   PROTOCOL,
@@ -28,18 +30,17 @@ export interface Env {
   readonly CLOCK_SPEED?: string;
 }
 
-/** How long a table is kept after its last move, in milliseconds. */
-const KEPT_FOR = 24 * 60 * 60 * 1000;
-
-/** How long a table is kept if its match is never started. */
-const KEPT_UNSTARTED = 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
 
 const MAX_REQUEST = 1000;
 
 /** Raise the first part when tables stored before can no longer be read. */
 const STORED_VERSION = `2.${String(VERSION)}`;
 
-/** What is stored about a table besides its steps. */
+/**
+ * What is stored about a table besides its steps. Players can read about it in
+ * src/ui/friends/Stored.tsx, so a change here changes that text too.
+ */
 interface TableInfo {
   readonly version: string;
   readonly settings: Settings;
@@ -181,7 +182,7 @@ export class TableObject extends DurableObject<Env> {
     );
     this.#info = { version: STORED_VERSION, settings, members, createdAt, match: null };
     this.#sql.exec('INSERT INTO info (json) VALUES (?)', JSON.stringify(this.#info));
-    await this.ctx.storage.setAlarm(createdAt + KEPT_UNSTARTED);
+    await this.ctx.storage.setAlarm(createdAt + KEPT_HOURS_UNSTARTED * HOUR);
     this.#room = this.#openRoom(this.#info, false);
   }
 
@@ -229,8 +230,8 @@ export class TableObject extends DurableObject<Env> {
       .exec<{ at: number }>('SELECT at FROM steps ORDER BY number DESC LIMIT 1')
       .toArray();
     const end = match
-      ? Math.max(match.startedAt, last?.at ?? 0) + KEPT_FOR
-      : createdAt + KEPT_UNSTARTED;
+      ? Math.max(match.startedAt, last?.at ?? 0) + KEPT_HOURS * HOUR
+      : createdAt + KEPT_HOURS_UNSTARTED * HOUR;
     if (end > Date.now()) {
       await this.ctx.storage.setAlarm(end);
       return;

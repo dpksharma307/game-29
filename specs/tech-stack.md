@@ -6,7 +6,7 @@ Status: draft, 2026-12-16. Follows [mission.md](mission.md) and [rules.md](rules
 
 ## Summary
 
-The published game is a static website that runs entirely in the browser, without a server, accounts or a database. Online tables, which are being built, add a server (see "Online tables"). A rules engine with no knowledge of the screen decides everything, and the interface and the bots are both clients of it.
+The published game is a static website without accounts. Against the computer it runs entirely in the browser. Only tables for friends use a server (see "Online tables"). A rules engine with no knowledge of the screen decides everything, and the interface and the bots are both clients of it.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -187,7 +187,7 @@ Type checks, lint, engine tests and a short simulation run on every change. The 
 
 ## Online tables
 
-The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a free account that the user creates. The website stays on GitHub Pages. The published game will use the server from phase 17 on, and a preview before that. Matches against the computer keep running on the device.
+The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a free account that the user creates. The website stays on GitHub Pages. The published game uses it from phase 17 on, and only when someone creates or opens a table. Matches against the computer keep running on the device.
 
 | Part | What it does |
 |---|---|
@@ -212,7 +212,9 @@ The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a fre
 - **Silent players:** the browser tests its connection every 15 seconds, which Cloudflare answers without waking the table. While a clock is running, the server closes connections that it has not heard from for 35 seconds. A page that nobody sees does not connect again until it is looked at.
 - **Sleeping:** a table without a running pause or clock leaves memory and costs nothing. Its connections stay open. So a table sleeps while only one person is playing, or nobody, but not while several are.
 - **Protection:** only pages from `ORIGINS` may use the server. One address can create about 5 tables and connect about 60 times a minute, which Cloudflare counts. A table that is not started is deleted after an hour.
-- **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer. `npm run release:preview` publishes such a build below `/preview/`.
+- **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer.
+- **Publishing:** the server first (`npx wrangler deploy`), then the game (`npm run release`). An older game works with a newer server, but not always the other way round. The address stands in `.env.release`, and both release commands stop if the server does not answer. Without the address, a release offers only the computer, which switches online play off. `npm run release:preview` publishes a build below `/preview/`, and the next release removes it.
+- **What is stored** is explained to players in `src/ui/friends/Stored.tsx`. Whoever changes what the server stores changes that text too. Logging is off, because requests carry addresses. Cloudflare can restore these databases to any moment of the past 30 days, and does not say whether that includes deleted ones.
 
 | Not chosen | Reason |
 |---|---|
@@ -234,6 +236,7 @@ Measured on Cloudflare on 2026-12-17: three matches at normal speed and 14 at 10
 | Computing to wake a table | 7 to 32 ms after matches of 9 to 50 deals | No limit was hit | |
 
 - **Time awake decides how much can be played.** With 90 minutes for a match between people, which is a guess until phase 17, the free plan has room for about 18 matches a day.
+- **Since phase 16** a table with several players no longer sleeps between moves, because a clock is running. The estimate above already counts every minute of a match as awake, so it still holds. Nobody can keep a table awake by leaving the game open: after two missed turns a bot takes over, and a match where nobody is playing stands still and sleeps. To be measured again on Cloudflare.
 - A sleeping table answered within 0.3 seconds, also after 50 deals.
 - The limit of 10 ms for the free plan did not apply to tables. Waking took longer and was never refused. This fits the documentation of Durable Objects, which gives them 30 seconds.
 - Each player receives about 5 MB in a match of 28 deals.

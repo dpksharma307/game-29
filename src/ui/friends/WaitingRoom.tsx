@@ -7,6 +7,7 @@ import styles from './friends.module.css';
 import { NameField } from './NameField';
 import { Page } from './Page';
 import { ShareLink } from './ShareLink';
+import { Stored } from './Stored';
 import { problemText, settingsText } from './texts';
 
 interface WaitingRoomProps {
@@ -27,11 +28,21 @@ export function WaitingRoom(props: WaitingRoomProps) {
   const { room, isLost, problem, lastName, onSit, onStart, onLeave } = props;
   const { you, host, members, settings } = room;
   const [name, setName] = useState(lastName);
+  const [isReading, setIsReading] = useState(false);
   const own = members.find(({ seat }) => seat === you);
   const hostName = members.find(({ seat }) => seat === host)?.name;
   const bots = 4 - members.length;
   const away = members.filter((member) => member.away);
 
+  if (isReading) {
+    return (
+      <Stored
+        onBack={() => {
+          setIsReading(false);
+        }}
+      />
+    );
+  }
   return (
     <Page title="Your table">
       <ShareLink />
@@ -107,9 +118,20 @@ export function WaitingRoom(props: WaitingRoomProps) {
           {bots > 0 ? `Start with ${String(bots)} ${bots === 1 ? 'bot' : 'bots'}` : 'Start match'}
         </button>
       )}
-      <button type="button" className={styles.quiet} onClick={onLeave}>
-        Leave
-      </button>
+      <div className={styles.ways}>
+        <button type="button" className={styles.quiet} onClick={onLeave}>
+          Leave
+        </button>
+        <button
+          type="button"
+          className={styles.quiet}
+          onClick={() => {
+            setIsReading(true);
+          }}
+        >
+          What is stored?
+        </button>
+      </div>
     </Page>
   );
 }

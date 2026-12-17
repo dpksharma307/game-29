@@ -65,7 +65,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 
 ### First release
 
-- One human player with three bots: a partner and two opponents. No online play. **(decided 2026-12-16)**
+- One human player with three bots: a partner and two opponents. No online play in this release. **(decided 2026-12-16)**
 - A web app that runs in the browser on phones and computers. **(decided 2026-12-16)**
 - One complete match, from deal to +6 or -6, using the default rules. **(proposed)**
 - Table settings for minimum bid, direction and last-trick point. **(proposed)**
@@ -73,12 +73,12 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 
 ### Second release: online with friends
 
-Decided 2026-12-16. Players choose between playing with the computer, as now, and playing online.
+Decided 2026-12-16, built in phases 13 to 17. Players choose between playing with the computer, as now, and playing online.
 
 - Private tables for friends, joined with a shared link. Bots fill the empty seats.
 - No accounts. Players only enter a name.
 - A player who loses the connection keeps their seat. After 60 seconds a bot plays for them until they return.
-- Each turn has a limit of 30 seconds. Then a bot plays that one turn.
+- Each turn has a limit of 30 seconds, or 60 if the host chooses so. Then a bot plays that one turn. Nobody has a limit while no other person is waiting.
 - The host chooses the match length: first to 3 or to 6.
 - Players can send a few ready-made messages. There is no free chat.
 

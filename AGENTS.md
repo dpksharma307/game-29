@@ -1,6 +1,6 @@
 # Working on 29
 
-29 is a digital version of the Indian partnership trick-taking card game. The published game is a web app for one human and three bots, without a server. Online tables with a server are being built (roadmap phases 14 to 17).
+29 is a digital version of the Indian partnership trick-taking card game. It is a web app. Against three bots it runs without a server. Friends play together at online tables, which a server on Cloudflare runs.
 
 ## Read first
 

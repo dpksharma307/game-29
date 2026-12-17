@@ -33,6 +33,8 @@ export default defineConfig({
     command: [
       'npm run build -- --outDir reports/site --emptyOutDir',
       `VITE_TABLE_SERVER=${tableServer} NODE_ENV=development npm run build -- --outDir reports/site/development`,
+      // The build that is published, except that it is never asked to open a table here.
+      'npm run build -- --mode release --outDir reports/site/release',
       'npm run preview -- --outDir reports/site --port 4129 --strictPort',
     ].join(' && '),
     url,

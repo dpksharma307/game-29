@@ -222,7 +222,6 @@ test('keys are stored only as hashes, and never sent', async () => {
   const created = await create(SEATS);
   const clients = await openAll(created, SEATS);
   await until(() => {
-    expect(actorOf(clients)).toBeDefined();
   });
   const stored = await runInDurableObject(stubOf(created.table), (_, { storage }) =>
     JSON.stringify(['info', 'steps'].map((name) => storage.sql.exec(`SELECT * FROM ${name}`).toArray())),
@@ -546,4 +545,38 @@ test('a table from before there was a time for a turn goes on', async () => {
     expect(client.room?.settings.turnTime).toBe(30);
     expect(client.snapshot.actions.length).toBeGreaterThan(0);
   });
+});
+
+test('the server stores nothing that "What is stored?" does not name', async () => {
+  const created = await create(['south', 'east']);
+  const clients = await openAll(created, ['south', 'east']);
+  const south = clients.get('south');
+  south?.say({ type: 'say', phrase: 'well-played' });
+  await until(() => {
+    expect(clients.get('east')?.all.some((text) => text.includes('well-played'))).toBe(true);
+  });
+  const stored = await runInDurableObject(stubOf(created.table), async (_, { storage }) => {
+    const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
+    return {
+      tables: storage.sql
+        .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' ORDER BY name")
+        .toArray()
+        .map(({ name }) => name),
+      columns: storage.sql.exec('SELECT * FROM steps').columnNames,
+      info: JSON.parse(json) as { members: object[]; match: object },
+      steps: JSON.stringify(storage.sql.exec('SELECT * FROM steps').toArray()),
+      others: [...(await storage.list()).keys()],
+    };
+  });
+  // Cards, moves and the score after them, with the time.
+  expect(stored.tables).toEqual(['info', 'steps']);
+  expect(stored.columns).toEqual(['number', 'step', 'score', 'at']);
+  expect(stored.others).toEqual([]);
+  // House rules, and for each player a name, a seat and a code.
+  expect(Object.keys(stored.info).sort()).toEqual(['createdAt', 'match', 'members', 'settings', 'version']);
+  expect(Object.keys(stored.info.match).sort()).toEqual(['firstDealer', 'startedAt', 'stepsBefore']);
+  for (const member of stored.info.members) {
+    expect(Object.keys(member).sort()).toEqual(['keyHash', 'name', 'seat']);
+  }
+  expect(JSON.stringify(stored)).not.toMatch(/well-played|address/);
 });

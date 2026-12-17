@@ -66,7 +66,7 @@ test('four friends finish a match to 3 from one shared link', async ({ browser }
   expect(friends.flatMap(({ errors }) => errors)).toEqual([]);
 });
 
-test('the published game does not offer online play', async ({ page }) => {
+test('a build without a table server does not offer online play', async ({ page }) => {
   for (const address of ['/', '/#friends', `/#table=${'0'.repeat(64)}`]) {
     await page.goto(address);
     await expect(page.getByRole('button', { name: 'Start match' })).toBeVisible();
@@ -74,6 +74,57 @@ test('the published game does not offer online play', async ({ page }) => {
   }
   await page.goto(HOME);
   await expect(page.getByRole('button', { name: 'Play with friends' })).toBeVisible();
+});
+
+test('the published game offers online play, and contacts no server before someone wants it', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  page.on('websocket', (socket) => asked.push(socket.url()));
+  await page.goto('/release/');
+  await page.getByRole('button', { name: 'Play with computer' }).click();
+  for (let moves = 0; moves < 3; moves++) await choices(page).first().click();
+  await page.goto('/release/#friends');
+  await expect(page.getByRole('button', { name: 'Create table' })).toBeVisible();
+  await page.getByRole('button', { name: 'What is stored?' }).click();
+  await expect(page.getByRole('heading', { name: 'What is stored?' })).toBeVisible();
+  const { origin } = new URL(page.url());
+  expect(asked.length).toBeGreaterThan(2);
+  expect(asked.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'))).toEqual([]);
+
+  // It names our server, encrypted, and no other.
+  const script = asked.find((url) => url.endsWith('.js')) ?? '';
+  const code = await (await page.request.get(script)).text();
+  const servers = code.match(/https?:\/\/[\w.-]+(?:workers\.dev|localhost)[\w:.-]*/g) ?? [];
+  expect([...new Set(servers)]).toEqual(['https://game-29-tables.game-29.workers.dev']);
+  expect(code).not.toContain('localhost');
+});
+
+test('what is stored can be read before creating or joining, and nothing entered is lost', async ({ browser }, { project }) => {
+  const { viewport } = project.use;
+  const [asha, ben] = [
+    await newFriend(browser, 'Asha', { viewport }), await newFriend(browser, 'Ben', { viewport }),
+  ];
+  const read = async ({ page }: typeof asha) => {
+    await page.getByRole('button', { name: 'What is stored?' }).press('Enter');
+    await expect(page.getByText(/deleted 24 hours after its last move, or after an hour/)).toBeVisible();
+    await expect(page.getByText(/your last 20 tables/)).toBeVisible();
+    expect(await breaches(page)).toEqual([]);
+    expect(await overflow(page)).toEqual([0, 0]);
+    await page.getByRole('button', { name: 'Back' }).press('Enter');
+  };
+  const link = await createTable(asha);
+  await asha.page.goto(`${HOME}#friends`);
+  await asha.page.getByLabel('Your name').fill('Someone');
+  await asha.page.getByRole('radio', { name: '60 seconds' }).check();
+  await read(asha);
+  await expect(asha.page.getByLabel('Your name')).toHaveValue('Someone');
+  await expect(asha.page.getByRole('radio', { name: '60 seconds' })).toBeChecked();
+
+  await ben.page.goto(link);
+  await ben.page.getByLabel('Your name').fill('Ben');
+  await read(ben);
+  await ben.page.getByRole('button', { name: 'Sit here, North' }).click();
+  await expect(ben.page.getByText('Ben (you)')).toBeVisible();
 });
 
 for (const [seat, relation] of [['North', 'Your partner'], ['East', 'Opponent']] as const) {
