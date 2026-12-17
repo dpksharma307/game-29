@@ -187,21 +187,29 @@ Type checks, lint, engine tests and a short simulation run on every change. The 
 
 ## Online tables
 
-The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a free account that the user creates. The website stays on GitHub Pages. The game uses the server from phase 15 on; matches against the computer keep running on the device.
+The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a free account that the user creates. The website stays on GitHub Pages. The published game will use the server from phase 17 on, and a preview before that. Matches against the computer keep running on the device.
 
 | Part | What it does |
 |---|---|
 | `src/match/live.ts` | Runs a match at a pace that can be followed, for one to four people. The solo game uses it too |
 | `src/match/protocol.ts` | The messages between players and server, and the checks on what arrives |
-| `src/server/table.ts` | One online table: who is connected, and what each of them is sent. It knows nothing about Cloudflare |
-| `src/server/worker.ts` | The part for Cloudflare: addresses, keys, storage, sleeping and deleting. One Durable Object per table |
+| `src/match/online.ts` | The browser's side of a table: connecting, connecting again, and what it was told last |
+| `src/match/names.ts` | Which names can be used. The browser and the server both check them |
+| `src/server/room.ts` | A table that friends share: names, seats, the host and ready-made messages. It knows nothing about Cloudflare |
+| `src/server/table.ts` | One match in a room: what each player is sent, and when the next deal starts |
+| `src/server/worker.ts` | The part for Cloudflare: addresses, limits, keys, storage, sleeping and deleting. One Durable Object per table |
+| `src/ui/friends/` | The screens around the table. Left out of a build that names no server |
 
-- **Creating:** `POST /tables` with the settings and the seats for people returns a table ID and a secret key for each seat. Until phase 15 it needs a password (`CREATE_PASSWORD`).
-- **Joining:** a WebSocket to `/tables/<id>` with the protocols `game-29` and the key. The key is not part of the address, because addresses end up in logs. Only its hash is stored.
+- **Creating:** `POST /tables` with the house rules, a name and the creator's key returns a table ID.
+- **The link** is the game's address with `#table=<id>`. The ID is 256 bits long and is the only invitation. Browsers do not send the part after `#` to the website.
+- **Keys:** each browser makes a secret key of 256 bits for each table and keeps it in `localStorage`. The key alone decides whose seat a connection gets. The server stores only its hash and never sends it.
+- **Joining:** a WebSocket to `/tables/<id>` with the protocols `game-29` and the key. The key is not part of the address, because addresses end up in logs. An unknown key sees the waiting room and can take a seat. After the start it is turned away.
+- **Reasons:** a browser does not tell a page why a connection was refused. So the server accepts it and closes it with a code of its own (`CLOSE` in `protocol.ts`).
 - **Sending:** after each change, every player gets their own snapshot, but only if something changed for them. So a declined pair is invisible to the others (PAIR-7, PAIR-9).
-- **Storing:** each step is one row, written before anyone is told. A table that was stopped or asleep plays its steps again.
-- **Sleeping:** a table without a running pause leaves memory and costs nothing. Its connections stay open.
-- **Trying it:** put `CREATE_PASSWORD=anything` in a file named `.dev.vars`, and run `npm run server`.
+- **Storing:** each step is one row, written before anyone is told. A table that was stopped or asleep plays its steps again. Another match on the same table adds its steps after the old ones, because deleting rows counts as writing them.
+- **Sleeping:** a table without a running pause leaves memory and costs nothing. Its connections stay open. The browser tests its connection every 15 seconds, which Cloudflare answers without waking the table.
+- **Protection:** only pages from `ORIGINS` may use the server. One address can create about 5 tables and connect about 60 times a minute, which Cloudflare counts. A table that is not started is deleted after an hour.
+- **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer. `npm run release:preview` publishes such a build below `/preview/`.
 
 | Not chosen | Reason |
 |---|---|

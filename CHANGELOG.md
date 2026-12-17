@@ -2,6 +2,14 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 15: Friends' tables
+
+- Friends can play together: one creates a table and shares its link, the others enter a name and choose a seat, and bots fill the empty seats. Until the release in phase 17, only a preview offers this.
+- A match can be to 3 or to 6 (SET-5). Online it is to 3 unless the host chooses 6. Against the computer it stays 6.
+- At an online table, seats and messages show names. Six ready-made messages can be sent, and those of others can be hidden.
+- A player who reloads the page or loses the connection comes back to the same seat. The match waits for them.
+- Creating a table needs no password anymore. The server accepts only the game's own pages, and limits how many tables one address creates.
+
 ## Phase 14: Table server
 
 - A server can run a table for one to four people, with bots in the other seats. It deals, checks every move, and sends each player only what they may know.

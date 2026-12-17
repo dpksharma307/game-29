@@ -80,3 +80,11 @@ Confirmed by the user on 2026-12-17.
 | 3 | Which ready-made messages? | "Good luck!", "Well played!", "Thank you!", "Sorry!", "One moment, please" and "Good game!". None is about cards or trump, so that partners cannot easily help each other |
 | 4 | Can someone join after the start? | No. Only players who were there can return |
 | 5 | How do you and your friends try it before the release? | On a separate preview page, such as `/game-29/preview/`. The normal game does not link to it. Publishing it needs your approval at the end of this phase |
+
+## Settled while building
+
+- The first deal no longer waits until everyone is connected, because the host now starts it. If someone is away, the match waits when it is their turn.
+- On a phone, long names are cut off in the scoreboard and at the side seats. The whole name is in the messages and for screen readers.
+- A player who leaves during a match keeps the seat and can return. Only before the start and after the end does leaving free it.
+- In a preview, the Rules panel of a match against the computer also leads to friends' tables. That match is saved and waits.
+- Besides addresses, at most 12 people can look at one table at the same time.
