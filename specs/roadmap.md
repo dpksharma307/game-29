@@ -27,6 +27,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 15. Friends' tables | **Online play:** share a link and play together | [x] |
 | 16. Staying connected | Rejoining, time limits and bots that take over | [x] |
 | 17. Online release | Tested with friends and family, and published | [x] |
+| 18. Double and redouble | A house rule that raises the stakes of a deal | [ ] |
 
 ## Phases
 
@@ -191,11 +192,20 @@ See `specs/features/17-online-release/`.
 
 **Accept when:** a group who know 29 finish a match online without asking for help.
 
+### 18. Double and redouble
+
+- The defenders can double before the last four cards, and the bidding team can redouble. The deal is then worth 2 or 4 game points.
+- A house rule, off unless someone turns it on, against the computer and online.
+
+See `specs/features/18-double-redouble/`.
+
+**Accept when:** a match with doubling on plays to the end, against bots that double for a good reason and with friends.
+
 ## Later
 
 In no fixed order. Each needs its own rules or decision before it gets a phase.
 
-- Double and redouble, single hand, seventh card
+- Single hand, seventh card
 - Lucknow, West Bengal and Bangladesh rule sets
 - Guided tutorial, and Hindi or other Indian languages
 - Offline install, and app store packaging
