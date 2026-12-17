@@ -1,3 +1,5 @@
+import { DECK, type Card } from '../engine/cards';
+import { isDealable } from '../engine/match';
 import { SEATS, type Seat } from '../engine/seats';
 import { randomBelow, type RandomSource } from './random';
 
@@ -9,6 +11,14 @@ export function shuffle<T>(cards: readonly T[], random: RandomSource): T[] {
     shuffled.push(...rest.splice(randomBelow(rest.length, random), 1));
   }
   return shuffled;
+}
+
+/** A shuffled deck for the next deal. Shuffles that DEAL-6 rules out are thrown away (DEAL-3). */
+export function dealDeck(random: RandomSource): Card[] {
+  for (;;) {
+    const deck = shuffle(DECK, random);
+    if (isDealable(deck)) return deck;
+  }
 }
 
 /** DEAL-1 */

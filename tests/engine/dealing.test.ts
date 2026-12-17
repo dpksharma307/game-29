@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { DECK, pointsOf } from '../../src/engine/cards';
-import { newMatch, startDeal } from '../../src/engine/match';
-import { SEATS } from '../../src/engine/seats';
+import { DECK, pointsOf, type Card } from '../../src/engine/cards';
+import { isDealable, newMatch, startDeal } from '../../src/engine/match';
+import { nextSeat, SEATS } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import { shuffle } from '../../src/match/shuffle';
 import { deepFreeze } from '../support/freeze';
@@ -100,4 +100,23 @@ test('dealing never changes the state or deck it was given', () => {
   const first = deepFreeze(startDeal(deepFreeze(southDeals()), deck));
   expect(() => finishAuction(first)).not.toThrow();
   expect(dealOf(first).undealt).toHaveLength(16);
+});
+
+test('DEAL-6: only a deck whose first four cards hold points may be dealt', () => {
+  const worthless = DECK.filter((card) => pointsOf(card) === 0);
+  const valuable = DECK.filter((card) => pointsOf(card) > 0);
+  const rest = (first: readonly Card[]) => [...first, ...DECK.filter((card) => !first.includes(card))];
+  expect(isDealable(rest(worthless.slice(0, 4)))).toBe(false);
+  // The four cards after them do not count, however many points they hold.
+  expect(isDealable(rest([...worthless.slice(0, 4), ...valuable.slice(0, 4)]))).toBe(false);
+  for (const card of valuable) expect(isDealable(rest([...worthless.slice(0, 3), card]))).toBe(true);
+  expect(isDealable(rest(cards('7♠ 8♠ Q♠ 10♣')))).toBe(true);
+});
+
+test('DEAL-6: a match stored with an older deck without points still replays', () => {
+  const worthless = DECK.filter((card) => pointsOf(card) === 0);
+  const deck = [...worthless.slice(0, 4), ...DECK.filter((card) => !worthless.slice(0, 4).includes(card))];
+  const state = startDeal(southDeals(), deck);
+  const first = nextSeat(state.dealer, state.settings.direction);
+  expect(dealOf(state).hands[first]).toEqual(worthless.slice(0, 4));
 });

@@ -1,8 +1,11 @@
 import { expect, test } from 'vitest';
-import { DECK } from '../../src/engine/cards';
-import { SEATS } from '../../src/engine/seats';
+import { DECK, pointsOf } from '../../src/engine/cards';
+import { isDealable } from '../../src/engine/match';
+import { DEFAULT_SETTINGS } from '../../src/engine/settings';
+import { MatchRunner } from '../../src/match/runner';
+import { nextSeat, SEATS } from '../../src/engine/seats';
 import { cryptoSource, randomBelow, type RandomSource } from '../../src/match/random';
-import { chooseFirstDealer, shuffle } from '../../src/match/shuffle';
+import { chooseFirstDealer, dealDeck, shuffle } from '../../src/match/shuffle';
 import { deepFreeze } from '../support/freeze';
 import { seededSource } from '../support/seeded';
 
@@ -24,6 +27,14 @@ test('DEAL-3: a value that would cause rounding bias is discarded', () => {
   expect(randomBelow(3, scripted(last, last, 2))).toBe(2);
   // 2^32 divides evenly by 4, so nothing is discarded.
   expect(randomBelow(4, scripted(last))).toBe(3);
+});
+
+test('DEAL-6: with a scripted source, the first shuffle is thrown away and the second dealt', () => {
+  // Taking the last card left each time deals the deck in reverse: 7♣ 8♣ Q♣ K♣ first, no points.
+  const last = Array.from({ length: 32 }, (_, index) => 31 - index);
+  const first = Array.from({ length: 32 }, () => 0);
+  expect(isDealable(shuffle(DECK, scripted(...last)))).toBe(false);
+  expect(dealDeck(scripted(...last, ...first))).toEqual(DECK);
 });
 
 test('DEAL-3: the shuffle itself discards such a value', () => {
@@ -80,4 +91,65 @@ test('DEAL-1: every seat is equally likely to deal first', () => {
   for (let i = 0; i < 4000; i++) counts[chooseFirstDealer(random)]++;
   // The standard deviation is about 27, so 110 is four of them.
   for (const seat of SEATS) expect(Math.abs(counts[seat] - 1000)).toBeLessThan(110);
+});
+
+test('DEAL-6: a shuffle without points for the first player is thrown away, and the next one dealt', () => {
+  const seeded = seededSource(6);
+  let used = 0;
+  const random: RandomSource = () => {
+    used++;
+    return seeded();
+  };
+  let refused = 0;
+  for (let deal = 0; deal < 4000; deal++) {
+    const before = used;
+    const deck = dealDeck(random);
+    expect(isDealable(deck)).toBe(true);
+    if (used - before > 32) refused++;
+  }
+  // About one shuffle in twenty is thrown away: 16 of 32 cards are worth nothing.
+  expect(refused).toBeGreaterThan(100);
+  expect(refused).toBeLessThan(320);
+});
+
+test('DEAL-3, DEAL-6: among the decks dealt, every card is equally likely in every allowed way', () => {
+  const random = seededSource(22);
+  const deals = 20_000;
+  const valuable = DECK.filter((card) => pointsOf(card) > 0);
+  const worthless = DECK.filter((card) => pointsOf(card) === 0);
+  const firstCounts = new Map<string, number>();
+  const laterCounts = new Map<string, number>();
+  for (let i = 0; i < deals; i++) {
+    const deck = dealDeck(random);
+    deck.slice(0, 4).forEach((card) => firstCounts.set(card, (firstCounts.get(card) ?? 0) + 1));
+    deck.slice(4).forEach((card, position) => {
+      const key = `${card} at ${String(position)}`;
+      laterCounts.set(key, (laterCounts.get(key) ?? 0) + 1);
+    });
+  }
+  // In the first four, all point cards are equally likely, and so are all others.
+  const spread = (group: readonly string[]) => {
+    const counts = group.map((card) => firstCounts.get(card) ?? 0);
+    return (Math.max(...counts) - Math.min(...counts)) / (counts.reduce((a, b) => a + b) / counts.length);
+  };
+  expect(spread(valuable)).toBeLessThan(0.1);
+  expect(spread(worthless)).toBeLessThan(0.15);
+  // After them, each card is as likely in one position as in another.
+  for (const card of DECK) {
+    const counts = Array.from({ length: 28 }, (_, position) => laterCounts.get(`${card} at ${String(position)}`) ?? 0);
+    expect((Math.max(...counts) - Math.min(...counts)) / (counts.reduce((a, b) => a + b) / 28)).toBeLessThan(0.35);
+  }
+});
+
+test('DEAL-6: the first player always holds points, in either direction', () => {
+  for (const direction of ['counter-clockwise', 'clockwise'] as const) {
+    const random = seededSource(9);
+    for (let deal = 0; deal < 300; deal++) {
+      const runner = new MatchRunner({ settings: { ...DEFAULT_SETTINGS, direction }, random, bots: {} });
+      runner.startDeal();
+      const { dealer } = runner.view('south');
+      const first = nextSeat(dealer, direction);
+      expect(runner.view(first).deal?.hand.some((card) => pointsOf(card) > 0)).toBe(true);
+    }
+  }
 });

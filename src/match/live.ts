@@ -1,6 +1,6 @@
 import { strategicBot } from '../bots/strategic';
 import type { Action, GameEvent, Refusal } from '../engine/actions';
-import { ranksAbove, suitOf, SUITS, type Card } from '../engine/cards';
+import { ranksAbove, suitOf, type Card, type Suit } from '../engine/cards';
 import { pairMayExist } from '../engine/pair';
 import { SEATS, type Seat } from '../engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../engine/settings';
@@ -308,10 +308,28 @@ function toShow(events: readonly GameEvent[]): 'trick' | 'reveal' | null {
   return events.some((event) => event.type === 'trick-won') ? 'trick' : null;
 }
 
-/** By suit, then from high to low. */
-function sortHand(hand: readonly Card[]): Card[] {
+/** The order of suits in a hand when all four are there: black and red in turn. */
+const HAND_SUITS: readonly Suit[] = ['♠', '♥', '♣', '♦'];
+const isRed = (suit: Suit) => suit === '♥' || suit === '♦';
+
+/** Every order of the suits, the closest to HAND_SUITS first. */
+function orders(suits: readonly Suit[]): Suit[][] {
+  if (suits.length <= 1) return [[...suits]];
+  return suits.flatMap((suit) => orders(suits.filter((other) => other !== suit)).map((rest) => [suit, ...rest]));
+}
+
+/** The order of the suits held that alternates colours the most. */
+export function suitOrder(held: readonly Suit[]): Suit[] {
+  const changes = (order: readonly Suit[]) => order.filter((suit, index) => index > 0 && isRed(suit) !== isRed(order[index - 1] ?? suit)).length;
+  const candidates = orders(HAND_SUITS.filter((suit) => held.includes(suit)));
+  return candidates.reduce((best, order) => (changes(order) > changes(best) ? order : best));
+}
+
+/** By suit, black and red in turn where the hand allows it, then from high to low. */
+export function sortHand(hand: readonly Card[]): Card[] {
+  const order = suitOrder(hand.map(suitOf));
   return [...hand].sort((a, b) => {
-    const bySuit = SUITS.indexOf(suitOf(a)) - SUITS.indexOf(suitOf(b));
+    const bySuit = order.indexOf(suitOf(a)) - order.indexOf(suitOf(b));
     return bySuit || (ranksAbove(a, b) ? -1 : 1);
   });
 }

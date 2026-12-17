@@ -8,10 +8,11 @@ import { ALL_SETTINGS } from '../support/random-play';
 import { seededSource } from '../support/seeded';
 
 /**
- * Recorded with the version before doubling existed. It may change only together
- * with the bots or the rules, never because of a setting that is off.
+ * Recorded with the version before doubling existed, and again when DEAL-6 changed
+ * which decks are dealt. It may change only together with the bots or the rules,
+ * never because of a setting that is off.
  */
-const BEFORE = '7b912516bb30dab8a11e8756e4b4658144ef27f4191e9757524a028b81f588eb';
+const BEFORE = '32c7d36dc127b30bebe197bd24f5309ce3df3ca5e557606402063f70c4500f45';
 
 const WITHOUT = ALL_SETTINGS.filter(({ doubling }) => !doubling);
 

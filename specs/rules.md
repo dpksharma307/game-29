@@ -54,9 +54,10 @@ Settings are chosen before a match and fixed until it ends.
 
 - **DEAL-1.** The first dealer of a match is chosen at random.
 - **DEAL-2.** After a scored deal, the next player becomes dealer. After a cancelled deal, the same player deals again.
-- **DEAL-3.** Every deal uses a fresh, uniformly random shuffle of all 32 cards. Nothing about the score, the settings or who is human affects it.
+- **DEAL-3.** Every deal uses a fresh, uniformly random shuffle of all 32 cards, apart from the shuffles that `DEAL-6` discards. Nothing about the score, the settings or who is human affects it.
 - **DEAL-4.** Each player gets four cards before the auction and four more after trump is chosen, starting with the player next to the dealer. With doubling on, the last answer comes first (`DOUBLE-1`).
 - **DEAL-5.** A deal is never cancelled because of the cards a player receives.
+- **DEAL-6.** The player who receives the first four cards always has at least one card worth points among them (J, 9, A or 10). A shuffle that would give them none is discarded before anyone sees a card, and the cards are shuffled again. Every deal that is allowed stays equally likely. **(decided 2026-12-17)**
 
 ## Auction
 
@@ -295,6 +296,7 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 | TRICK-6 | When hidden trump was led, its highest card wins, also if trump is revealed during the trick | Only trumps played after the request count |
 | BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
 | DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
+| DEAL-6 | The first player's four cards always hold points, because such a shuffle is never dealt | A visible redeal, or a player who may ask for one |
 | DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |
 | TRUMP-1 | The bidder may choose a suit they do not hold | They must hold at least one card of it |
 | PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |

@@ -5,7 +5,7 @@ test('a whole match can be played through the screen', async ({ page }, { projec
   test.setTimeout(180_000);
   const errors = collectErrors(page);
   // The phone also plays with the most bids there can be, which need the most room.
-  await openGame(page, 3, project.name === 'phone' ? ['16', 'Last-trick point: On', 'Doubling: On'] : []);
+  await openGame(page, 4, project.name === 'phone' ? ['16', 'Last-trick point: On', 'Doubling: On'] : []);
 
   const seen = new Set<string>();
   const newMatch = page.getByRole('button', { name: 'New match' });
