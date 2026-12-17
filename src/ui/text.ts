@@ -13,6 +13,11 @@ const SEAT_NAMES: Readonly<Record<Seat, string>> = {
   west: 'West',
 };
 
+// Invisible characters that keep a name's direction apart from the sentence around it.
+// Made from numbers, so that the published code contains no invisible characters.
+const ISOLATE = String.fromCodePoint(0x2068);
+const END_ISOLATE = String.fromCodePoint(0x2069);
+
 /** Who is looking, and what the people at the table are called. */
 export interface Viewer {
   readonly seat: Seat;
@@ -28,7 +33,7 @@ export const compassName = (seat: Seat) => SEAT_NAMES[seat];
 /** Keeps a name that is written from right to left from turning the words around it. */
 const isolated = (name: string) =>
   /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(name)
-    ? `\u2068${name}\u2069`
+    ? `${ISOLATE}${name}${END_ISOLATE}`
     : name;
 
 /** A person's name, or the seat of a bot. */

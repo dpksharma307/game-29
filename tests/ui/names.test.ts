@@ -23,7 +23,7 @@ test('messages and teams use the names', () => {
 });
 
 test('a name written from right to left does not turn the words around it', () => {
-  expect(eventText({ type: 'bid', seat: 'north', bid: 18 }, asha)).toBe('⁨عائشة⁩ bids 18.');
+  expect(eventText({ type: 'bid', seat: 'north', bid: 18 }, asha)).toBe('\u2068عائشة\u2069 bids 18.');
 });
 
 test('the ready-made messages say nothing about cards', () => {

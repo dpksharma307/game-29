@@ -10,7 +10,7 @@ test.each([
   ['👩‍👩‍👧‍👦', '👩‍👩‍👧‍👦'],
   ['👩‍👩‍👧‍👦'.repeat(5), '👩‍👩‍👧‍👦'.repeat(5)],
   ['<b>Asha</b>', '<b>Asha</b>'],
-  ['A‮shaB', 'AshaB'],
+  ['A\u202eshaB', 'AshaB'],
   ['A\u0000B', 'AB'],
   ['Twelve chars', 'Twelve chars'],
 ])('%j can be used, as %j', (text, name) => {
@@ -18,7 +18,7 @@ test.each([
   expect(usableName(name)).toBe(name);
 });
 
-test.each(['', '   ', '​', '‍‍', '‮', 'ㅤ', 'Thirteen char', 'x'.repeat(100_000), `a${'́'.repeat(80)}`])(
+test.each(['', '   ', '​', '‍‍', '\u202e', 'ㅤ', 'Thirteen char', 'x'.repeat(100_000), `a${'́'.repeat(80)}`])(
   '%j cannot be used',
   (text) => {
     expect(usableName(text)).toBeNull();
