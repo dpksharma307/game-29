@@ -9,6 +9,7 @@ import {
   PONG_WITHIN,
   type Socket,
 } from '../../src/match/online';
+import type { Snapshot } from '../../src/match/live';
 import { CLOSE, newKey, type RoomView, type ServerMessage } from '../../src/match/protocol';
 import { Saves } from '../../src/match/saves';
 import { DEFAULT_SETTINGS } from '../../src/engine/settings';
@@ -233,6 +234,45 @@ test('a ready-made message is shown for a few seconds', () => {
   expect(state().said).toHaveLength(2);
   vi.advanceTimersByTime(1);
   expect(state().said).toEqual([]);
+});
+
+test('joining and leaving the conversation is noted once, for others only, and muting is not', () => {
+  const { newest, letIn, state, session } = open();
+  const talkers = (...some: [string, 'south' | 'east' | 'west', boolean?][]) => {
+    newest().hear({ type: 'room', room: { ...ROOM, talkers: some.map(([id, seat, muted = false]) => ({ id, seat, muted })) } });
+    return state().said.map(({ seat, phrase }) => [seat, phrase]);
+  };
+  newest().onopen?.();
+  // Whoever was talking when we came is no news.
+  expect(talkers(['a', 'south'])).toEqual([]);
+  expect(talkers(['a', 'south', true])).toEqual([]);
+  expect(talkers(['a', 'south'], ['b', 'east'])).toEqual([]);
+  expect(talkers(['a', 'south'], ['b', 'east'], ['c', 'west'])).toEqual([['west', 'joined-talk']]);
+  expect(talkers(['b', 'east'], ['c', 'west'])).toEqual([['west', 'joined-talk'], ['south', 'left-talk']]);
+  vi.advanceTimersByTime(PHRASE_SHOWN);
+  expect(talkers(['c', 'west', true])).toEqual([]);
+  // After the connection was lost, what changed meanwhile is no news either.
+  newest().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(FIRST_RETRY);
+  letIn();
+  expect(state().said).toEqual([]);
+  session.stop();
+});
+
+test('once the host has ended the match, nothing of it is left, and who did it is known until the next', () => {
+  const { newest, letIn, state, session } = open();
+  letIn();
+  const snapshot = { actions: [] } as unknown as Snapshot;
+  newest().hear({ type: 'room', room: { ...ROOM, started: true } });
+  newest().hear({ type: 'state', snapshot, ready: ['south'] });
+  newest().hear({ type: 'clock', seat: 'east', left: 1000 });
+  newest().hear({ type: 'time-up' });
+  newest().hear({ type: 'room', room: ROOM });
+  newest().hear({ type: 'match-ended', seat: 'south' });
+  expect(state()).toMatchObject({ snapshot: null, ready: [], clock: null, isTimeUp: false, endedBy: 'south' });
+  newest().hear({ type: 'room', room: { ...ROOM, started: true } });
+  expect(state()).toMatchObject({ snapshot: null, endedBy: null });
+  session.stop();
 });
 
 test('creating a table tells what went wrong', async () => {

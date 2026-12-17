@@ -8,10 +8,12 @@ interface PhrasesProps {
   hidesOthers: boolean;
   onHideOthers: (hides: boolean) => void;
   onSay: (phrase: Phrase) => void;
+  /** Opens the panel about the conversation, for someone who is in it. */
+  onTalkers: (() => void) | null;
 }
 
 /** The ready-made messages. Choosing one closes the panel. */
-export function Phrases({ hidesOthers, onHideOthers, onSay }: PhrasesProps) {
+export function Phrases({ hidesOthers, onHideOthers, onSay, onTalkers }: PhrasesProps) {
   const [isResting, setIsResting] = useState(false);
   useEffect(() => {
     if (!isResting) return;
@@ -56,6 +58,18 @@ export function Phrases({ hidesOthers, onHideOthers, onSay }: PhrasesProps) {
         />
         Hide messages from others
       </label>
+      {onTalkers && (
+        <button
+          type="button"
+          className={styles.wide}
+          onClick={(event) => {
+            event.currentTarget.closest('dialog')?.close();
+            onTalkers();
+          }}
+        >
+          Who is talking
+        </button>
+      )}
     </Panel>
   );
 }

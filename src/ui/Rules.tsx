@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { Settings } from '../engine/settings';
+import { Confirm } from './Confirm';
 import styles from './Rules.module.css';
 
 interface RulesProps {
@@ -15,7 +16,6 @@ interface RulesProps {
 
 /** The house rules of this match, a summary of the game, and the way out. */
 export function Rules({ settings, notice, leaveText, onLeave, children }: RulesProps) {
-  const [leaving, setLeaving] = useState(false);
   const { minimumBid, direction, lastTrickPoint, matchLength, doubling } = settings;
   const total = lastTrickPoint ? 29 : 28;
   return (
@@ -86,33 +86,13 @@ export function Rules({ settings, notice, leaveText, onLeave, children }: RulesP
         black six for minus.{matchLength === 3 && ' The crossed-out symbols are not used.'}
       </p>
 
-      <div className={styles.leave}>
-        {leaving ? (
-          <>
-            <p>{leaveText}</p>
-            <button type="button" onClick={onLeave}>
-              Yes, leave
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLeaving(false);
-              }}
-            >
-              No, stay
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setLeaving(true);
-            }}
-          >
-            Leave this match
-          </button>
-        )}
-      </div>
+      <Confirm
+        text="Leave this match"
+        question={leaveText}
+        yes="Yes, leave"
+        no="No, stay"
+        onYes={onLeave}
+      />
     </div>
   );
 }

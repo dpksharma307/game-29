@@ -25,6 +25,7 @@ export function Stored({ onBack }: { onBack: () => void }) {
           Cloudflare sees your internet address, as the host of every website does. It uses it to limit
           how many tables one address creates. The game does not store it.
         </p>
+        <p>Talk is encrypted and never recorded. The others’ devices see your internet address.</p>
         <h2>On this device</h2>
         <p>
           Your name, your choices and the keys to your last {MOST_KEYS} tables. Clearing the data of

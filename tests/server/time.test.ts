@@ -172,6 +172,9 @@ test('SET-6: the host can give 60 seconds for each turn', () => {
     members: [],
     saveMembers: () => undefined,
     beginMatch: () => undefined,
+    endMatch: () => undefined,
+    saveRefused: () => undefined,
+    saveSettings: () => undefined,
     saveMatch: (record) => {
       stored.record = record;
     },

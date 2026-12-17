@@ -2,6 +2,24 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 21: Host controls
+
+- The host of an online table can end a match for everyone. All players are then back in the waiting room with the same link.
+- The host can remove a player, who cannot come back to that table with the same browser.
+- Between matches the host can change the house rules.
+
+## Phase 20: Voice
+
+- Friends at an online table can talk to each other. One press mutes, a sign shows who is speaking, and one person can be silenced on the own device.
+- When a phone stops the microphone, the table says so, and one press brings it back.
+- Joining and leaving the conversation is shown at the seat for a moment.
+
+## Phase 19: Voice trial
+
+- On the preview only: friends at an online table can talk with each other. "Talk" shows who has joined and who is muted.
+- The sound goes directly between the devices, encrypted, and is never recorded. The devices of those who talk see each other's internet address.
+- The published game does not contain it.
+
 ## Phase 18: Double and redouble
 
 - A new house rule, off by default, against the computer and online: the bidder's opponents can double a deal to 2 game points before the last four cards, and the bidding team can redouble it to 4.

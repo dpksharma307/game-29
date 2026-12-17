@@ -37,7 +37,32 @@ export type ClientMessage =
   | { readonly type: 'leave' }
   /** The host starts the match, or another one after it. */
   | { readonly type: 'start' }
-  | { readonly type: 'say'; readonly phrase: Phrase };
+  | { readonly type: 'say'; readonly phrase: Phrase }
+  /** The host brings everyone back to the waiting room. An unfinished match counts for nobody. */
+  | { readonly type: 'end-match' }
+  /** The host takes someone's seat away, for good. */
+  | { readonly type: 'remove'; readonly seat: Seat }
+  /** The host changes the house rules. Only in the waiting room. */
+  | { readonly type: 'change-settings'; readonly settings: Settings }
+  /** Joins the conversation, or changes whether the own microphone is muted. */
+  | { readonly type: 'talk'; readonly muted: boolean }
+  | { readonly type: 'stop-talking' }
+  /** For one other talker, whose ID is in `to`. */
+  | { readonly type: 'signal'; readonly to: string; readonly signal: Signal };
+
+/** What two browsers tell each other to connect directly. Only they understand the text. */
+export interface Signal {
+  readonly kind: 'offer' | 'answer';
+  readonly sdp: string;
+}
+
+/** Someone who has joined the conversation. */
+export interface Talker {
+  /** New each time they join, so that nothing meant for an earlier connection reaches them. */
+  readonly id: string;
+  readonly seat: Seat;
+  readonly muted: boolean;
+}
 
 /** A person at the table, as everyone with the link may see them. */
 export interface MemberView {
@@ -58,6 +83,8 @@ export interface RoomView {
   readonly members: readonly MemberView[];
   readonly settings: Settings;
   readonly started: boolean;
+  /** Who is talking. Missing if the server offers no voice. */
+  readonly talkers?: readonly Talker[];
 }
 
 /** Why somebody did not get a seat. */
@@ -78,7 +105,10 @@ export type ServerMessage =
   /** The player's time was up, so a bot played their turn (TIME-2). */
   | { readonly type: 'time-up' }
   | { readonly type: 'refused'; readonly refusal: Refusal }
-  | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase };
+  | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase }
+  /** The host has ended the match. */
+  | { readonly type: 'match-ended'; readonly seat: Seat }
+  | { readonly type: 'signal'; readonly from: string; readonly signal: Signal };
 
 /** What creating a table needs. Its creator is the first person there. */
 export interface TableRequest {
@@ -116,6 +146,8 @@ export const CLOSE = {
   limit: 4006,
   /** Nothing has been heard from the visitor for a while. They can connect again. */
   silent: 4007,
+  /** The host has removed this player. */
+  removed: 4008,
 } as const;
 
 /** A player's secret: 256 random bits, as text. */
@@ -130,16 +162,20 @@ export const isKey = (text: unknown): text is string =>
 /** Whether a text has the form of a table's ID, which is also what invites people to it. */
 export const isTableId = isKey;
 
-/** Longer than any real message. */
+/** Longer than any real message, except those that connect two talkers. */
 const MAX_LENGTH = 1000;
+export const MAX_SIGNAL_LENGTH = 10_000;
 
 /** Reads a visitor's message, or returns null if it is anything else than one. */
 export function clientMessageFrom(text: string): ClientMessage | null {
-  if (text.length > MAX_LENGTH) return null;
+  if (text.length > MAX_SIGNAL_LENGTH) return null;
   try {
     const message = objectFrom(JSON.parse(text));
+    if (message.type !== 'signal' && text.length > MAX_LENGTH) return null;
     switch (message.type) {
       case 'ready':
+      case 'stop-talking':
+      case 'end-match':
       case 'leave':
       case 'start':
       case 'resume':
@@ -149,9 +185,21 @@ export function clientMessageFrom(text: string): ClientMessage | null {
       case 'sit':
         if (typeof message.name !== 'string') return null;
         return { type: 'sit', name: message.name, seat: seatFrom(message.seat) };
+      case 'remove':
+        return { type: 'remove', seat: seatFrom(message.seat) };
+      case 'change-settings':
+        return { type: 'change-settings', settings: settingsFrom(message.settings) };
       case 'say': {
         const phrase = PHRASES.find((other) => other === message.phrase);
         return phrase ? { type: 'say', phrase } : null;
+      }
+      case 'talk':
+        return typeof message.muted === 'boolean' ? { type: 'talk', muted: message.muted } : null;
+      case 'signal': {
+        const { kind, sdp } = objectFrom(message.signal);
+        if (typeof message.to !== 'string' || typeof sdp !== 'string') return null;
+        if (kind !== 'offer' && kind !== 'answer') return null;
+        return { type: 'signal', to: message.to, signal: { kind, sdp } };
       }
     }
   } catch {

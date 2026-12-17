@@ -28,6 +28,9 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 16. Staying connected | Rejoining, time limits and bots that take over | [x] |
 | 17. Online release | Tested with friends and family, and published | [x] |
 | 18. Double and redouble | A house rule that raises the stakes of a deal | [x] |
+| 19. Voice trial | Friends can talk at an online table, on the preview only | [x] |
+| 20. Voice | Talking at online tables in the published game | [x] |
+| 21. Host controls | The host can end a match, remove a player and change the rules | [x] |
 
 ## Phases
 
@@ -200,6 +203,37 @@ See `specs/features/17-online-release/`.
 See `specs/features/18-double-redouble/`.
 
 **Accept when:** a match with doubling on plays to the end, against bots that double for a good reason and with friends.
+
+### 19. Voice trial
+
+- Talk and mute at an online table, on the preview only.
+- Afterwards, decide whether to keep, extend or drop it.
+
+The devices connect directly, because no free relay fits (**decided 2026-12-17**).
+
+See `specs/features/19-voice-trial/`.
+
+**Accept when:** friends have played a match while talking, on an iPhone and an Android phone, and we know whether it is worth keeping.
+
+### 20. Voice
+
+- Talking in the published game, with mute in one press.
+- See who is speaking, and silence one person for yourself.
+- Say clearly when a phone has stopped the microphone.
+
+See `specs/features/20-voice/`.
+
+**Accept when:** friends have talked through a whole match, on an iPhone and an Android phone, and it is published.
+
+### 21. Host controls
+
+- End a match for everyone, and go back to the waiting room with the same link.
+- Remove a player.
+- Change the house rules in the waiting room.
+
+See `specs/features/21-host-controls/`.
+
+**Accept when:** friends have ended a match, changed who plays, and started again with the same link.
 
 ## Later
 

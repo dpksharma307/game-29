@@ -1,7 +1,7 @@
 import type { GameEvent } from '../engine/actions';
 import type { Said } from '../match/online';
 import styles from './Announcer.module.css';
-import { inWords, phraseText, seatName, spokenText, type Viewer } from './text';
+import { inWords, saidInWords, spokenText, type Viewer } from './text';
 
 interface AnnouncerProps {
   dealEvents: readonly GameEvent[];
@@ -31,8 +31,8 @@ export function Announcer({ dealEvents, you, prompt, said = [], warning }: Annou
       {warning !== undefined && <p role="status">{warning}</p>}
       {said.length > 0 && (
         <div role="log" aria-label="Messages">
-          {said.map(({ id, seat, phrase }) => (
-            <p key={id}>{`${seatName(seat, you)}: ${phraseText(phrase)}`}</p>
+          {said.map((one) => (
+            <p key={one.id}>{saidInWords(one, you)}</p>
           ))}
         </div>
       )}

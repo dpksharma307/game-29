@@ -1,5 +1,6 @@
 import type { Action, Refusal } from '../engine/actions';
 import type { Seat } from '../engine/seats';
+import type { Settings } from '../engine/settings';
 import type { Snapshot } from './live';
 import {
   CLOSE,
@@ -11,6 +12,8 @@ import {
   type Phrase,
   type RoomView,
   type SeatProblem,
+  type Signal,
+  type Talker,
   type ServerMessage,
   type TableRequest,
 } from './protocol';
@@ -28,11 +31,14 @@ export const PHRASE_SHOWN = 4000;
 /** Why a table cannot be used. */
 export type Trouble = Exclude<keyof typeof CLOSE, 'tooMany' | 'silent'> | 'unreachable';
 
+/** What is shown at a seat for a moment when someone starts or stops talking with the others. */
+export type TalkNote = 'joined-talk' | 'left-talk';
+
 /** A ready-made message that is being shown. */
 export interface Said {
   readonly id: number;
   readonly seat: Seat;
-  readonly phrase: Phrase;
+  readonly phrase: Phrase | TalkNote;
 }
 
 /** What a visitor of an online table knows about it. */
@@ -52,6 +58,8 @@ export interface OnlineState {
   readonly clock: { readonly seat: Seat; readonly endsAt: number } | null;
   /** A bot has just played this player's turn, because their time was up (TIME-2). */
   readonly isTimeUp: boolean;
+  /** Who has ended the last match, until the next one starts. */
+  readonly endedBy: Seat | null;
 }
 
 /** The part of a browser's WebSocket that is needed. */
@@ -72,7 +80,10 @@ interface OnlineOptions {
   isHidden?: () => boolean;
 }
 
-const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
+const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit', 'removed'];
+
+/** What is left of a match that is over for everyone. */
+const NO_MATCH = { snapshot: null, ready: [], refusal: null, clock: null, isTimeUp: false } as const;
 
 /**
  * A visitor's side of an online table. It keeps the connection, opens it again
@@ -82,6 +93,8 @@ const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
 export class OnlineSession {
   readonly #options: OnlineOptions;
   readonly #listeners = new Set<() => void>();
+  /** Called with what another talker's browser sends to this one. */
+  onSignal: ((from: string, signal: Signal) => void) | null = null;
   #state: OnlineState = {
     connection: 'connecting',
     trouble: null,
@@ -93,6 +106,7 @@ export class OnlineSession {
     said: [],
     clock: null,
     isTimeUp: false,
+    endedBy: null,
   };
   #socket: Socket | null = null;
   #failures = 0;
@@ -166,6 +180,32 @@ export class OnlineSession {
     this.#send({ type: 'say', phrase });
   }
 
+  /** The host brings everyone back to the waiting room. */
+  endMatch(): void {
+    this.#send({ type: 'end-match' });
+  }
+
+  remove(seat: Seat): void {
+    this.#send({ type: 'remove', seat });
+  }
+
+  changeSettings(settings: Settings): void {
+    this.#send({ type: 'change-settings', settings });
+  }
+
+  /** Joins the conversation, or tells the others about muting. */
+  talk(muted: boolean): void {
+    this.#send({ type: 'talk', muted });
+  }
+
+  stopTalking(): void {
+    this.#send({ type: 'stop-talking' });
+  }
+
+  signal(to: string, signal: Signal): void {
+    this.#send({ type: 'signal', to, signal });
+  }
+
   #connect(): void {
     this.#drop()?.close();
     const { server, table, key, openSocket = openWebSocket } = this.#options;
@@ -233,7 +273,13 @@ export class OnlineSession {
       case 'room':
         // The first answer. Opening alone does not yet mean that we are let in.
         this.#failures = 0;
-        this.#set({ connection: 'open', trouble: null, room: message.room });
+        this.#noteTalkers(message.room);
+        this.#set({
+          connection: 'open',
+          trouble: null,
+          room: message.room,
+          ...(message.room.started ? { endedBy: null } : NO_MATCH),
+        });
         break;
       case 'state':
         this.#set({
@@ -260,6 +306,26 @@ export class OnlineSession {
         break;
       case 'said':
         this.#show({ id: ++this.#spoken, seat: message.seat, phrase: message.phrase });
+        break;
+      case 'match-ended':
+        this.#set({ endedBy: message.seat });
+        break;
+      case 'signal':
+        this.onSignal?.(message.from, message.signal);
+    }
+  }
+
+  /** Shows who has joined or left the conversation, unless we have just come ourselves. */
+  #noteTalkers({ talkers = [], you }: RoomView): void {
+    if (this.#state.connection !== 'open') return;
+    const before = this.#state.room?.talkers ?? [];
+    const without = (some: readonly Talker[], others: readonly Talker[]) =>
+      some.filter(({ id, seat }) => seat !== you && !others.some((other) => other.id === id));
+    for (const { seat } of without(before, talkers)) {
+      this.#show({ id: ++this.#spoken, seat, phrase: 'left-talk' });
+    }
+    for (const { seat } of without(talkers, before)) {
+      this.#show({ id: ++this.#spoken, seat, phrase: 'joined-talk' });
     }
   }
 
@@ -295,6 +361,8 @@ function troubleWith(code: number | undefined): Trouble | null {
       return 'gone';
     case CLOSE.started:
       return 'started';
+    case CLOSE.removed:
+      return 'removed';
     case CLOSE.busy:
       return 'busy';
     case CLOSE.limit:

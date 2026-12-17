@@ -1,0 +1,11 @@
+.sign {
+  position: absolute;
+  top: -0.625rem;
+  left: -0.625rem;
+  z-index: 1;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: #fff;
+  fill: #14532d;
+}

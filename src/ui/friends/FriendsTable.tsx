@@ -1,14 +1,17 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Snapshot } from '../../match/live';
 import { OnlineSession, type OnlineState } from '../../match/online';
 import type { MemberView, RoomView } from '../../match/protocol';
 import type { Saves } from '../../match/saves';
+import { VoiceSession } from '../../voice/voice';
+import { Confirm } from '../Confirm';
 import { Rules } from '../Rules';
 import { Table } from '../Table';
 import { seatName, type Names } from '../text';
 import styles from './friends.module.css';
 import { Page } from './Page';
 import { Phrases } from './Phrases';
+import { Talk } from './Talk';
 import { troubleText } from './texts';
 import { WaitingRoom } from './WaitingRoom';
 
@@ -30,6 +33,7 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
         isHidden: () => document.visibilityState === 'hidden',
       }),
   );
+  const [voice] = useState(() => new VoiceSession(session));
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
   useEffect(() => {
@@ -37,14 +41,16 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
       if (document.visibilityState === 'visible') session.check();
     };
     session.start();
+    voice.start();
     addEventListener('online', check);
     document.addEventListener('visibilitychange', check);
     return () => {
+      voice.stop();
       session.stop();
       removeEventListener('online', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [session]);
+  }, [session, voice]);
 
   const { connection, room, snapshot, problem } = state;
   const giveUpSeat = () => {
@@ -70,6 +76,11 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
           session.startMatch();
         }}
         onLeave={giveUpSeat}
+        voice={voice}
+        said={state.said}
+        endedBy={state.endedBy}
+        onRemove={session.remove.bind(session)}
+        onChangeSettings={session.changeSettings.bind(session)}
       />
     );
   }
@@ -88,6 +99,7 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
       snapshot={snapshot}
       saves={saves}
       onGiveUpSeat={giveUpSeat}
+      voice={voice}
     />
   );
 }
@@ -122,10 +134,13 @@ interface OnlineTableProps {
   snapshot: Snapshot;
   saves: Saves;
   onGiveUpSeat: () => void;
+  voice: VoiceSession;
 }
 
 function OnlineTable(props: OnlineTableProps) {
-  const { session, state, room, snapshot, saves, onGiveUpSeat } = props;
+  const { session, state, room, snapshot, saves, onGiveUpSeat, voice } = props;
+  const { status, speaking } = useSyncExternalStore(voice.subscribe, voice.getState);
+  const talkPanel = useRef<HTMLDialogElement>(null);
   const [hidesOthers, setHidesOthers] = useState(() => saves.loadHidesMessages());
   const { view } = snapshot;
   const names: Names = Object.fromEntries(room.members.map(({ seat, name }) => [seat, name]));
@@ -159,6 +174,34 @@ function OnlineTable(props: OnlineTableProps) {
             without a connection, a bot plays until you are back. The next deal starts when everyone
             is ready, or after 15 seconds.
           </p>
+          {room.host === view.seat && (
+            <>
+              <h3>You are the host</h3>
+              <Confirm
+                text="End match for everyone"
+                question={`Back to the waiting room with everyone?${isOver ? '' : ' This match then counts for nobody.'}`}
+                yes="Yes, end it"
+                no="No, play on"
+                onYes={() => {
+                  session.endMatch();
+                }}
+              />
+              {room.members
+                .filter(({ seat }) => seat !== view.seat)
+                .map(({ seat, name }) => (
+                  <Confirm
+                    key={seat}
+                    text={`Remove ${name}`}
+                    question={`Remove ${name} from this table for good? A bot plays on.`}
+                    yes="Yes, remove"
+                    no="No"
+                    onYes={() => {
+                      session.remove(seat);
+                    }}
+                  />
+                ))}
+            </>
+          )}
         </Rules>
       }
       resultActions={
@@ -202,9 +245,14 @@ function OnlineTable(props: OnlineTableProps) {
         clock: state.clock,
         isTimeUp: state.isTimeUp,
         playOn,
-        said: state.said.filter(({ seat }) => !hidesOthers || seat === view.seat),
+        said: state.said.filter(
+          ({ seat, phrase }) =>
+            !hidesOthers || seat === view.seat || phrase === 'joined-talk' || phrase === 'left-talk',
+        ),
         refusal: state.refusal,
         isLost: state.connection !== 'open',
+        speaking,
+        talk: <Talk voice={voice} room={room} corner="bottomLeft" dialogRef={talkPanel} />,
         phrases: (
           <Phrases
             hidesOthers={hidesOthers}
@@ -215,6 +263,7 @@ function OnlineTable(props: OnlineTableProps) {
             onSay={(phrase) => {
               session.say(phrase);
             }}
+            onTalkers={status === 'on' ? () => talkPanel.current?.showModal() : null}
           />
         ),
       }}

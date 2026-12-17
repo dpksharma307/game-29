@@ -125,6 +125,7 @@ game-29/
     match/        runner, shuffling, saving
     ui/           React components and styles
     server/       online tables, which run on Cloudflare
+    voice/        talking at an online table
   tests/
     engine/       one test or more per rule ID
     bots/         what the bots do in written situations
@@ -144,7 +145,8 @@ game-29/
 | `engine` | nothing else |
 | `bots` | `engine` types, and card helpers in `engine/cards` |
 | `match` | `engine`, `bots` |
-| `ui` | `match`, `engine` types, React and React DOM |
+| `voice` | `match`, `engine` types |
+| `ui` | `match`, `voice`, `engine` types, React and React DOM |
 | `server` | `match`, `bots`, `engine`, and Cloudflare's own module |
 
 ESLint fails the build if a folder breaks these limits. The engine is also compiled without browser types, so using the browser there is a type error.
@@ -210,8 +212,10 @@ The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a fre
 - **Time limits:** `table.ts` keeps one clock for the current turn, and one for the next player who has been gone for too long. They are ordinary timers in memory. After a stop they start anew, so nobody loses a turn because of the server (TIME-1 to TIME-5). Each player is told only when a clock starts or stops, and their screen counts down by itself.
 - **Bots that take over:** the running match can change who plays a seat at any moment. Their moves are stored like any others. That a connected player only watches is kept with their connection.
 - **Silent players:** the browser tests its connection every 15 seconds, which Cloudflare answers without waking the table. While a clock is running, the server closes connections that it has not heard from for 35 seconds. A page that nobody sees does not connect again until it is looked at.
+- **Host controls:** ending a match keeps its steps in the database, but the table no longer refers to them, because deleting rows counts as writing them. The table then gets a new hour in the waiting room. For a removed player the hash of the key is kept, and that key is turned away.
 - **Sleeping:** a table without a running pause or clock leaves memory and costs nothing. Its connections stay open. So a table sleeps while only one person is playing, or nobody, but not while several are.
 - **Protection:** only pages from `ORIGINS` may use the server. One address can create about 5 tables and connect about 60 times a minute, which Cloudflare counts. A table that is not started is deleted after an hour.
+- **Voice:** browsers connect directly with each other by WebRTC, which needs no library. The server passes on one offer and one answer for each pair of talkers, and Cloudflare's free STUN service tells a browser how it can be reached. Who is talking is kept with the open connection, so it outlasts a sleeping table and is never stored. `VOICE` in `wrangler.jsonc` switches it off. Who is speaking is noticed on each device, and silencing stays on it.
 - **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer.
 - **Publishing:** the server first (`npx wrangler deploy`), then the game (`npm run release`). An older game works with a newer server, but not always the other way round. The address stands in `.env.release`, and both release commands stop if the server does not answer. Without the address, a release offers only the computer, which switches online play off. `npm run release:preview` publishes a build below `/preview/`, and the next release replaces it with a page that leads to the game and keeps the table in the link (`public/preview/`).
 - **What is stored** is explained to players in `src/ui/friends/Stored.tsx`. Whoever changes what the server stores changes that text too. Logging is off, because requests carry addresses. Cloudflare can restore these databases to any moment of the past 30 days, and does not say whether that includes deleted ones.

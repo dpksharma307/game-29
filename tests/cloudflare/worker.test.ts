@@ -7,6 +7,7 @@ import {
 import { env, exports } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import { SEATS, type Seat } from '../../src/engine/seats';
+import { DEFAULT_SETTINGS } from '../../src/engine/settings';
 import { CLOSE, newKey, type ClientMessage, type RoomView, type ServerMessage } from '../../src/match/protocol';
 import worker from '../../src/server/worker';
 
@@ -444,6 +445,70 @@ test('a table that nobody starts is deleted after an hour', async () => {
   expect(await closeCode(await connect(table, `game-29, ${newKey()}`))).toBe(CLOSE.gone);
 });
 
+test('a table whose match was ended is kept for another hour, and knows nothing of the match', async () => {
+  const created = await create(['south', 'north']);
+  // A new one each time, because stopping the server breaks it.
+  const stub = () => stubOf(created.table);
+  // As if it had been created long ago.
+  await runInDurableObject(stub(), async (_, { storage }) => {
+    const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
+    storage.sql.exec('UPDATE info SET json = ?', json.replace(/"createdAt":\d+/, '"createdAt":0'));
+    await storage.setAlarm(Date.now() + DAY);
+  });
+  await abortAllDurableObjects();
+  const again = await openAll(created, ['south', 'north']);
+  const host = again.get('south');
+  host?.say({ type: 'end-match' });
+  await until(() => {
+    expect(again.get('north')?.room?.started).toBe(false);
+  });
+  const alarm = await runInDurableObject(stub(), (_, { storage }) => storage.getAlarm());
+  expect(Math.abs((alarm ?? 0) - Date.now() - HOUR)).toBeLessThan(60_000);
+  expect(await runDurableObjectAlarm(stub())).toBe(true);
+  // It was not deleted, and after a stop it is still in the waiting room.
+  await abortAllDurableObjects();
+  const later = await Client.open(created, 'south');
+  await until(() => {
+    expect(later.room).toMatchObject({ started: false, host: 'south' });
+  });
+  expect(later.states).toEqual([]);
+  later.say({ type: 'start' });
+  await until(() => {
+    expect(later.snapshot.view.gamePoints).toEqual({ 'south-north': 0, 'east-west': 0 });
+  });
+});
+
+test('a removed player and changed house rules are remembered after a stop', async () => {
+  const created = await create(['south', 'north']);
+  const host = await Client.open(created, 'south');
+  const other = await Client.open(created, 'north');
+  host.say({ type: 'remove', seat: 'north' });
+  await until(() => {
+    expect(other.closed).toBe(CLOSE.removed);
+  });
+  host.say({ type: 'end-match' });
+  const settings = { ...DEFAULT_SETTINGS, minimumBid: 17, doubling: true } as const;
+  host.say({ type: 'change-settings', settings });
+  await until(() => {
+    expect(host.room?.settings).toEqual(settings);
+  });
+  await abortAllDurableObjects();
+  const key = created.keys.get('north') ?? '';
+  expect(await closeCode(await connect(created.table, `game-29, ${key}`))).toBe(CLOSE.removed);
+  const back = await Client.open(created, 'south');
+  await until(() => {
+    expect(back.room).toMatchObject({ settings, members: [{ seat: 'south' }] });
+  });
+  back.say({ type: 'start' });
+  await until(() => {
+    expect(back.snapshot.view.settings).toEqual(settings);
+  });
+  // Only the hash of the key is kept.
+  const stored = await runInDurableObject(stubOf(created.table), (_, { storage }) =>
+    storage.sql.exec<{ json: string }>('SELECT json FROM info').one().json);
+  expect(stored).not.toContain(key);
+});
+
 test('a table stored by an older version is closed instead of played wrongly', async () => {
   const created = await create(['south']);
   const stub = stubOf(created.table);
@@ -513,6 +578,41 @@ test('TIME-3, TIME-5: a table sleeps when nobody is playing, and wakes up knowin
     expect(south.room?.members[0]).toMatchObject({ bot: false });
     expect(south.snapshot.actions.length).toBeGreaterThan(0);
   });
+});
+
+test('who is talking is known after the table has slept, and is never stored', async () => {
+  const created = await create(['south', 'north']);
+  const clients = await openAll(created, ['south', 'north']);
+  const [south, north] = [clients.get('south'), clients.get('north')];
+  if (!south || !north) throw new Error('Nobody came');
+  // A bot plays for both, so that the table can sleep.
+  for (const client of [south, north]) client.say({ type: 'leave' });
+  south.say({ type: 'talk', muted: true });
+  north.say({ type: 'talk', muted: false });
+  await until(() => {
+    expect(south.room?.talkers).toHaveLength(2);
+  });
+  const before = south.room?.talkers;
+  const stub = stubOf(created.table);
+  await evictDurableObject(stub, { webSockets: 'hibernate' });
+  const [id] = before?.flatMap((talker) => (talker.seat === 'north' ? [talker.id] : [])) ?? [];
+  south.say({ type: 'signal', to: id ?? '', signal: { kind: 'offer', sdp: 'SECRET-SDP' } });
+  await until(() => {
+    expect(north.all.at(-1)).toContain('SECRET-SDP');
+  });
+  north.say({ type: 'stop-talking' });
+  await until(() => {
+    expect(south.room?.talkers).toEqual(before?.filter(({ seat }) => seat === 'south'));
+  });
+  const stored = await runInDurableObject(stub, (_, { storage }) =>
+    JSON.stringify([
+      storage.sql.exec('SELECT * FROM info').toArray(),
+      storage.sql.exec('SELECT * FROM steps').toArray(),
+    ]),
+  );
+  for (const secret of ['SECRET-SDP', 'talk', ...(before ?? []).map((talker) => talker.id)]) {
+    expect(stored).not.toContain(secret);
+  }
 });
 
 test('TIME-3: a connection that only answers tests of the connection still counts as alive', async () => {

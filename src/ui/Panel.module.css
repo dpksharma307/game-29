@@ -56,3 +56,14 @@
   right: 0.375rem;
   bottom: 0.375rem;
 }
+
+.bottomLeft {
+  top: auto;
+  bottom: 0.375rem;
+  left: 0.375rem;
+}
+
+.open[data-warning='true'] {
+  background: #fef3c7;
+  color: #78350f;
+}

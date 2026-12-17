@@ -156,7 +156,7 @@ test('a link to the old preview leads to the same table in the game', async ({ b
   const link = await createTable(asha);
   await join(ben, link.replace('#', 'preview/#'), 'North');
   expect(ben.page.url()).toBe(link);
-  await expect(asha.page.getByText('Ben', { exact: true })).toBeVisible();
+  await expect(asha.page.getByText('Ben', { exact: true }).filter({ visible: true })).toBeVisible();
   // Without a table it leads to the start.
   await ben.page.goto(`${HOME}preview/`);
   await expect(ben.page.getByRole('button', { name: 'Play with friends' })).toBeVisible();
@@ -426,7 +426,7 @@ test('names are only ever text, whatever is in them', async ({ browser }) => {
   const others = [['عائشة', 'East'], ['👩‍👩‍👧‍👦👩‍👩‍👧‍👦', 'North'], ['&lt;"\'`\\', 'West']] as const;
   for (const [name, seat] of others) await join(await newFriend(browser, name), link, seat);
   const { page } = asha;
-  for (const [name] of others) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  for (const [name] of others) await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toBeVisible();
   expect(await page.locator('i').count()).toBe(0);
   expect(await overflow(page)).toEqual([0, 0]);
   await page.getByRole('button', { name: 'Start match' }).click();
