@@ -23,6 +23,8 @@ test.each([
   ['src/match/a.ts', "import { x } from '../engine/state'; x();"],
   ['src/match/a.ts', "import { x } from '../bots/random'; x();"],
   ['src/ui/a.ts', "import { x } from '../match/runner'; x();"],
+  ['src/server/a.ts', "import { x } from '../match/live'; x();"],
+  ['src/server/a.ts', "import { DurableObject } from 'cloudflare:workers'; DurableObject();"],
   ['src/ui/a.ts', "import type { Seat } from '../engine/seats'; export type A = Seat;"],
   ['src/ui/a.ts', "import { createRoot } from 'react-dom/client'; createRoot();"],
 ])('%s may contain: %s', async (file, code) => {
@@ -48,6 +50,10 @@ test.each([
   ['src/ui/a.ts', "import { x } from '../bots/random'; x();"],
   ['src/ui/a.ts', "import { x } from 'some-library'; x();"],
   ['src/ui/a.ts', "import { x } from '../../tests/helper'; x();"],
+  ['src/ui/a.ts', "import { x } from '../server/table'; x();"],
+  ['src/match/a.ts', "import type { X } from '../server/table'; export type A = X;"],
+  ['src/server/a.ts', "import { x } from '../ui/text'; x();"],
+  ['src/server/a.ts', "import { x } from 'react'; x();"],
   ['src/a.ts', 'export const x = 1;'],
   ['src/other/a.ts', 'export const x = 1;'],
 ])('%s may not contain: %s', async (file, code) => {

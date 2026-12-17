@@ -6,7 +6,7 @@ Status: draft, 2026-12-16. Follows [mission.md](mission.md) and [rules.md](rules
 
 ## Summary
 
-The game is a static website that runs entirely in the browser. It has no server, accounts or database. A rules engine with no knowledge of the screen decides everything, and the interface and the bots are both clients of it.
+The published game is a static website that runs entirely in the browser, without a server, accounts or a database. Online tables, which are being built, add a server (see "Online tables"). A rules engine with no knowledge of the screen decides everything, and the interface and the bots are both clients of it.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -112,7 +112,7 @@ It is not acceptable online. When online tables are built, the engine and full s
 - The match is saved after every action, and reloading the page resumes it.
 - Saved data has a version number. If a saved match cannot be read or played again, the game says so and offers a new one. Raise the number in `src/match/record.ts` when a rule change makes older saves wrong.
 - If the browser refuses to store anything, the game still works and says that the match is not saved.
-- Nothing leaves the device. There is no tracking and there are no ads.
+- In a match against the computer, nothing leaves the device. There is no tracking and there are no ads.
 
 ## Folder layout
 
@@ -124,10 +124,13 @@ game-29/
     bots/         strategy
     match/        runner, shuffling, saving
     ui/           React components and styles
+    server/       online tables, which run on Cloudflare
   tests/
     engine/       one test or more per rule ID
     bots/         what the bots do in written situations
     match/        shuffling, runner, saving
+    server/       online tables, also over real connections
+    cloudflare/   the same inside Cloudflare's runtime
     simulation/   random auctions, later full bot matches
     ui/           wording, and the score shown with sixes
     browser/      Playwright
@@ -142,6 +145,7 @@ game-29/
 | `bots` | `engine` types, and card helpers in `engine/cards` |
 | `match` | `engine`, `bots` |
 | `ui` | `match`, `engine` types, React and React DOM |
+| `server` | `match`, `bots`, `engine`, and Cloudflare's own module |
 
 ESLint fails the build if a folder breaks these limits. The engine is also compiled without browser types, so using the browser there is a type error.
 
@@ -183,11 +187,21 @@ Type checks, lint, engine tests and a short simulation run on every change. The 
 
 ## Online tables
 
-Planned for phases 14 to 17, and not built yet. **Decided 2026-12-16:** Cloudflare Durable Objects, in a free account that the user creates. The website stays on GitHub Pages.
+The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a free account that the user creates. The website stays on GitHub Pages. The game uses the server from phase 15 on; matches against the computer keep running on the device.
 
-- Each table is one small server object that holds the full state, shuffles, runs the bots and sends each player only their own view.
-- It reuses `src/engine`, `src/bots` and the match runner.
-- Matches against the computer keep running on the device, without a server.
+| Part | What it does |
+|---|---|
+| `src/match/live.ts` | Runs a match at a pace that can be followed, for one to four people. The solo game uses it too |
+| `src/match/protocol.ts` | The messages between players and server, and the checks on what arrives |
+| `src/server/table.ts` | One online table: who is connected, and what each of them is sent. It knows nothing about Cloudflare |
+| `src/server/worker.ts` | The part for Cloudflare: addresses, keys, storage, sleeping and deleting. One Durable Object per table |
+
+- **Creating:** `POST /tables` with the settings and the seats for people returns a table ID and a secret key for each seat. Until phase 15 it needs a password (`CREATE_PASSWORD`).
+- **Joining:** a WebSocket to `/tables/<id>` with the protocols `game-29` and the key. The key is not part of the address, because addresses end up in logs. Only its hash is stored.
+- **Sending:** after each change, every player gets their own snapshot, but only if something changed for them. So a declined pair is invisible to the others (PAIR-7, PAIR-9).
+- **Storing:** each step is one row, written before anyone is told. A table that was stopped or asleep plays its steps again.
+- **Sleeping:** a table without a running pause leaves memory and costs nothing. Its connections stay open.
+- **Trying it:** put `CREATE_PASSWORD=anything` in a file named `.dev.vars`, and run `npm run server`.
 
 | Not chosen | Reason |
 |---|---|
@@ -196,7 +210,7 @@ Planned for phases 14 to 17, and not built yet. **Decided 2026-12-16:** Cloudfla
 | boardgame.io | No longer actively developed, and we have an engine |
 | Phone to phone | One player's device would hold everyone's cards |
 
-**To check in phase 14, before building on it:** whether the free plan's limits on requests and stored rows are enough, by measuring a whole match.
+**To check at the end of phase 14:** whether the free plan's limits on requests and stored rows are enough, by measuring a whole match.
 
 ## Open questions
 

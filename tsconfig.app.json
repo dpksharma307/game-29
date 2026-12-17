@@ -7,5 +7,5 @@
     "jsx": "react-jsx"
   },
   "include": ["src"],
-  "exclude": ["src/engine"]
+  "exclude": ["src/engine", "src/server"]
 }

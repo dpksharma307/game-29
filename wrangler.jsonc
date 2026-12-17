@@ -1,0 +1,12 @@
+// The table server, which runs on Cloudflare. See specs/tech-stack.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "game-29-tables",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-12-10",
+  "durable_objects": { "bindings": [{ "name": "TABLES", "class_name": "TableObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TableObject"] }],
+  // Requests would be logged with the address of a table and who asked for it.
+  "observability": { "enabled": false },
+  "send_metrics": false
+}

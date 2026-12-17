@@ -107,6 +107,7 @@ Settings are chosen before a match and fixed until it ends.
 - **PAIR-6.** A declaration is public. The K and Q stay in the hand and are played normally.
 - **PAIR-7.** The game offers the declaration only to the holder, and does not tell other players that it was available.
 - **PAIR-8.** There are no pairs in a Joker deal, because there is no K and Q of trump.
+- **PAIR-9.** When people play each other, the game waits 5 seconds after a trick if a pair could still be declared, going only by what everyone has seen: trump is revealed and not Joker, no pair was declared in this deal, neither the K nor the Q of trump has been played, and at least two tricks remain. The wait is the same whether or not someone holds the pair, and only a declaration ends it early. No answer means that the holder does not declare now.
 
 ## Scoring a deal
 

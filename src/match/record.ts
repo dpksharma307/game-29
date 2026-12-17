@@ -19,7 +19,7 @@ export interface MatchRecord {
 }
 
 /** Raise this when a change to the rules or to the record makes older saves wrong. */
-const VERSION = 2;
+export const VERSION = 2;
 
 export const recordToText = (record: MatchRecord): string =>
   JSON.stringify({ version: VERSION, ...record });
@@ -61,13 +61,13 @@ function stepFrom(value: unknown): RecordedStep {
   return { seat: seatFrom(step.seat), action: objectFrom(step.action) as unknown as Action };
 }
 
-function cardFrom(value: unknown): Card {
+export function cardFrom(value: unknown): Card {
   const card = DECK.find((other) => other === value);
   if (!card) throw new Error('Unknown card.');
   return card;
 }
 
-function seatFrom(value: unknown): Seat {
+export function seatFrom(value: unknown): Seat {
   const seat = SEATS.find((other) => other === value);
   if (!seat) throw new Error('Unknown seat.');
   return seat;
@@ -78,7 +78,7 @@ function numberFrom(value: unknown): number {
   return value;
 }
 
-function objectFrom(value: unknown): Record<string, unknown> {
+export function objectFrom(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null) throw new Error('Not an object.');
   return value as Record<string, unknown>;
 }

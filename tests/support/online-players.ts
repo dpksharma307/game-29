@@ -1,0 +1,80 @@
+import type { Action } from '../../src/engine/actions';
+import type { Seat, Team } from '../../src/engine/seats';
+import type { Settings } from '../../src/engine/settings';
+import type { ServerMessage } from '../../src/match/protocol';
+import type { SeatView } from '../../src/engine/view';
+
+interface OnlineGame {
+  /** Where the server is, such as `http://127.0.0.1:8787/`. */
+  address: string;
+  password: string;
+  settings: Settings;
+  people: readonly Seat[];
+  choose: (actions: readonly Action[], view: SeatView) => Action;
+  onMessage?: (message: ServerMessage, seat: Seat) => void;
+}
+
+export interface OnlineResult {
+  table: string;
+  winner: Team;
+  deals: number;
+  messagesSent: number;
+  seconds: number;
+}
+
+/** Creates a table and plays one whole match on it, with one connection for each person. */
+export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
+  const { address, password, settings, people, choose, onMessage } = game;
+  const start = Date.now();
+  const response = await fetch(new URL('/tables', address), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${password}` },
+    body: JSON.stringify({ settings, people }),
+  });
+  if (response.status !== 201) throw new Error(`No table: ${String(response.status)}`);
+  const { table, keys } = (await response.json()) as { table: string; keys: Record<Seat, string> };
+  const url = new URL(`/tables/${table}`, address);
+  url.protocol = url.protocol.replace('http', 'ws');
+
+  const sockets: WebSocket[] = [];
+  let messagesSent = 0;
+  let deals = 0;
+  let wasAuction = false;
+  try {
+    const winner = await new Promise<Team>((resolve, reject) => {
+      for (const seat of people) {
+        const socket = new WebSocket(url, ['game-29', keys[seat]]);
+        sockets.push(socket);
+        const send = (message: object) => {
+          messagesSent++;
+          socket.send(JSON.stringify(message));
+        };
+        let isReady = false;
+        socket.addEventListener('close', ({ code }) => {
+          reject(new Error(`${seat} was disconnected with ${String(code)}`));
+        });
+        socket.addEventListener('message', ({ data }) => {
+          const message = JSON.parse(data as string) as ServerMessage;
+          onMessage?.(message, seat);
+          if (message.type !== 'state') return;
+          const { view, actions, trickWinner } = message.snapshot;
+          const stage = view.deal?.stage.name;
+          if (seat === people[0]) {
+            if (stage === 'auction' && !wasAuction) deals++;
+            wasAuction = stage === 'auction';
+          }
+          if (actions.length > 0) send({ type: 'act', action: choose(actions, view) });
+          if (stage !== 'finished' || trickWinner) isReady = false;
+          else if (view.matchWinner) resolve(view.matchWinner);
+          else if (!isReady) {
+            isReady = true;
+            send({ type: 'ready' });
+          }
+        });
+      }
+    });
+    return { table, winner, deals, messagesSent, seconds: (Date.now() - start) / 1000 };
+  } finally {
+    for (const socket of sockets) socket.close();
+  }
+}

@@ -2,6 +2,13 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 14: Table server
+
+- A server can run a table for one to four people, with bots in the other seats. It deals, checks every move, and sends each player only what they may know.
+- A table survives a restart of the server, and is deleted 24 hours after its last move.
+- When people play each other, everyone waits the same 5 seconds while a pair could be declared, so the pause does not give it away (PAIR-9).
+- Nothing changes for players yet. The game itself does not use the server.
+
 ## Phase 13: Any seat
 
 - The game can show and play the table from any seat, with that seat at the bottom and its partner at the top. This prepares for online tables.

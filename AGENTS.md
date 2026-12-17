@@ -1,6 +1,6 @@
 # Working on 29
 
-29 is a digital version of the Indian partnership trick-taking card game. The first release is a web app for one human and three bots. It has no server.
+29 is a digital version of the Indian partnership trick-taking card game. The published game is a web app for one human and three bots, without a server. Online tables with a server are being built (roadmap phases 14 to 17).
 
 ## Read first
 
@@ -29,7 +29,7 @@ Each phase has its own spec in `specs/features/NN-name/`.
 
 - **The rules spec wins.** If code and `rules.md` disagree, one of them is a bug. Do not settle it silently in code.
 - **Name the rule.** Every rule test has the rule ID in its name, such as `PLAY-3`. IDs are permanent and never reused.
-- **Hidden means hidden.** Bots and the interface get one seat's view, never the full state.
+- **Hidden means hidden.** Bots, the interface and online players get one seat's view, never the full state. Online, timing must not give anything away either.
 - **The engine is pure.** No browser, clock, storage or random numbers in `src/engine`, and state is never changed in place.
 - **The interface contains no rules.** It asks the engine what is legal.
 - **Shuffles are fair.** Nothing about the score, settings or players may affect them.
@@ -55,6 +55,8 @@ npx playwright install chromium webkit
 | `npm test` | Engine, bot, simulation and tool tests |
 | `npm run rules` | Lists rules with no passing test. Run `npm test` first. In `npm run check`, a gap is a failure |
 | `npm run simulate` | Plays 10,000 full matches, in about 20 minutes. Not part of `check` |
+| `npm run server` | Runs the table server on this computer. See "Online tables" in tech-stack.md |
+| `npm run server:measure` | Plays whole matches on a table server, to measure what they use |
 | `npm run release` | Checks, builds and publishes the game to GitHub Pages. Only when the user asks |
 | `npm run test:browser` | Builds the app and tests it in Chromium and WebKit |
 | `npm run test:firefox` | Plays a deal in Firefox. Needs `npx playwright install firefox`. Not part of `check`, because macOS may block it |

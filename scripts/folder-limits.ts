@@ -9,6 +9,7 @@ const LIMITS: Record<string, { any: string[]; typesOnly: string[]; packages: str
   engine: { any: [], typesOnly: [], packages: [] },
   bots: { any: ['engine/cards'], typesOnly: ['engine'], packages: [] },
   match: { any: ['engine', 'bots'], typesOnly: [], packages: [] },
+  server: { any: ['match', 'bots', 'engine'], typesOnly: [], packages: ['cloudflare:workers'] },
   ui: { any: ['match'], typesOnly: ['engine'], packages: ['react', 'react-dom'] },
 };
 

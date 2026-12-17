@@ -1,0 +1,9 @@
+{
+  // The table server and its tests run in Cloudflare's runtime, not in a browser or in Node.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server.tsbuildinfo",
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": ["src/server", "tests/cloudflare"]
+}
