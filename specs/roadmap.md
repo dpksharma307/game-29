@@ -30,6 +30,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 18. Double and redouble | A house rule that raises the stakes of a deal | [x] |
 | 19. Voice trial | Friends can talk at an online table, on the preview only | [ ] |
 | 20. Voice | Talking at online tables in the published game | [ ] |
+| 21. Host controls | The host can end a match, remove a player and change the rules | [ ] |
 
 ## Phases
 
@@ -223,6 +224,16 @@ See `specs/features/19-voice-trial/`.
 See `specs/features/20-voice/`.
 
 **Accept when:** friends have talked through a whole match, on an iPhone and an Android phone, and it is published.
+
+### 21. Host controls
+
+- End a match for everyone, and go back to the waiting room with the same link.
+- Remove a player.
+- Change the house rules in the waiting room.
+
+See `specs/features/21-host-controls/`.
+
+**Accept when:** friends have ended a match, changed who plays, and started again with the same link.
 
 ## Later
 
