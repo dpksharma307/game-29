@@ -14,6 +14,8 @@ The published game does not change, and no rule of play does.
 
 **Found on 2026-12-17:** a payment method is needed. "Get Started" for the relay opens a payment page, with $0 due now, 1,000 GB a month included and $0.05 for each further GB. Nothing was entered or activated. The choice between a card and another way is open.
 
+**Metered's free relay was checked on 2026-12-17 and does not fit.** [Its terms](https://www.metered.ca/terms) (2.2) offer the service only for business purposes and forbid accounts for personal, family or household purposes. Its pages also disagree about the free amount: [20 GB a month](https://www.metered.ca/tools/openrelay/) or [500 MB](https://www.metered.ca/pricing). No account was opened.
+
 - If no card is needed, go on.
 - **If a card is needed, stop and ask.** With a card on file, misuse could cost money. The way out would be direct connections without a relay. They are free, but fail in some networks, and they show the players' internet addresses to each other.
 
