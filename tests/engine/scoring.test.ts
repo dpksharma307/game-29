@@ -24,14 +24,15 @@ interface Written {
   bid: number;
   declare: boolean;
   gamePoints?: MatchState['gamePoints'];
+  matchLength?: Settings['matchLength'];
 }
 
 /**
  * The complete deal in rules.md, with another bidder or bid. The cards fall the
  * same way, so East and West always take 17 points, and South and North 11.
  */
-function written({ bidder, bid, declare, gamePoints }: Written): MatchState {
-  const fresh = newMatch(DEFAULT_SETTINGS, 'south');
+function written({ bidder, bid, declare, gamePoints, matchLength = 6 }: Written): MatchState {
+  const fresh = newMatch({ ...DEFAULT_SETTINGS, matchLength }, 'south');
   const start = startDeal({ ...fresh, gamePoints: gamePoints ?? fresh.gamePoints }, WRITTEN_DECK);
   const calls: string[] = [];
   for (const seat of ['east', 'north', 'west', 'south'] as const) {
@@ -182,7 +183,7 @@ test('SCORE-6: a team at -5 that loses 2 stops at -6 and loses the match', () =>
       gamePoints: { 'south-north': points, 'east-west': 0 },
     });
   expect(from(-5).gamePoints['south-north']).toBe(-6);
-  expect(matchWinner(from(-5).gamePoints)).toBe('east-west');
+  expect(matchWinner(from(-5))).toBe('east-west');
   expect(from(-4).gamePoints['south-north']).toBe(-6);
   expect(from(-3).gamePoints['south-north']).toBe(-5);
 });
@@ -229,7 +230,7 @@ test('a deal cannot start before the last one is finished', () => {
 test('MATCH-1: both teams start at 0', () => {
   const { gamePoints } = newMatch(DEFAULT_SETTINGS, 'south');
   expect(gamePoints).toEqual({ 'south-north': 0, 'east-west': 0 });
-  expect(matchWinner(gamePoints)).toBeNull();
+  expect(matchWinner(newMatch(DEFAULT_SETTINGS, 'south'))).toBeNull();
 });
 
 test('MATCH-2: a team that reaches +6 wins, and not before', () => {
@@ -241,10 +242,10 @@ test('MATCH-2: a team that reaches +6 wins, and not before', () => {
       gamePoints: { 'south-north': 5, 'east-west': points },
     });
   expect(from(4).gamePoints['east-west']).toBe(5);
-  expect(matchWinner(from(4).gamePoints)).toBeNull();
+  expect(matchWinner(from(4))).toBeNull();
   expect(from(5).gamePoints['east-west']).toBe(6);
-  expect(matchWinner(from(5).gamePoints)).toBe('east-west');
-  expect(matchWinner({ 'south-north': 6, 'east-west': 0 })).toBe('south-north');
+  expect(matchWinner(from(5))).toBe('east-west');
+  expect(matchWinner({ gamePoints: { 'south-north': 6, 'east-west': 0 }, settings: DEFAULT_SETTINGS })).toBe('south-north');
 });
 
 test('MATCH-3: a team that reaches -6 loses, and not before', () => {
@@ -255,10 +256,33 @@ test('MATCH-3: a team that reaches -6 loses, and not before', () => {
       declare: false,
       gamePoints: { 'south-north': points, 'east-west': -5 },
     });
-  expect(matchWinner(from(-4).gamePoints)).toBeNull();
+  expect(matchWinner(from(-4))).toBeNull();
   expect(from(-5).gamePoints['south-north']).toBe(-6);
-  expect(matchWinner(from(-5).gamePoints)).toBe('east-west');
-  expect(matchWinner({ 'south-north': 0, 'east-west': -6 })).toBe('south-north');
+  expect(matchWinner(from(-5))).toBe('east-west');
+  expect(matchWinner({ gamePoints: { 'south-north': 0, 'east-west': -6 }, settings: DEFAULT_SETTINGS })).toBe('south-north');
+});
+
+test.each([3, 6] as const)('SET-5, MATCH-2, MATCH-3, SCORE-6: a match to %i ends exactly there', (matchLength) => {
+  const after = (bidder: Seat, bid: number, own: number) =>
+    written({
+      bidder,
+      bid,
+      declare: false,
+      matchLength,
+      gamePoints:
+        bidder === 'east' ? { 'south-north': 0, 'east-west': own } : { 'south-north': own, 'east-west': 0 },
+    });
+  // East makes 17 and gains 1.
+  expect(matchWinner(after('east', 17, matchLength - 2))).toBeNull();
+  expect(after('east', 17, matchLength - 1).gamePoints['east-west']).toBe(matchLength);
+  expect(matchWinner(after('east', 17, matchLength - 1))).toBe('east-west');
+  // North misses 16 and loses 1.
+  expect(matchWinner(after('north', 16, 2 - matchLength))).toBeNull();
+  expect(after('north', 16, 1 - matchLength).gamePoints['south-north']).toBe(-matchLength);
+  expect(matchWinner(after('north', 16, 1 - matchLength))).toBe('east-west');
+  // North misses 23 by far and loses 2, but not below the match length.
+  expect(after('north', 23, 1 - matchLength).gamePoints['south-north']).toBe(-matchLength);
+  expect(matchWinner(after('north', 23, 1 - matchLength))).toBe('east-west');
 });
 
 test('MATCH-4: the match ends at once, and nothing more can happen', () => {

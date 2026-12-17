@@ -6,13 +6,14 @@ import { pointsTaken } from './tricks';
 
 type GamePoints = MatchState['gamePoints'];
 
-const MATCH_POINTS = 6;
-
 /** The team that has won the match, or null while it goes on (MATCH-2, MATCH-3). */
-export function matchWinner(gamePoints: GamePoints): Team | null {
+export function matchWinner({
+  gamePoints,
+  settings: { matchLength },
+}: Pick<MatchState, 'gamePoints' | 'settings'>): Team | null {
   const [a, b] = ['south-north', 'east-west'] as const;
-  if (gamePoints[a] >= MATCH_POINTS || gamePoints[b] <= -MATCH_POINTS) return a;
-  if (gamePoints[b] >= MATCH_POINTS || gamePoints[a] <= -MATCH_POINTS) return b;
+  if (gamePoints[a] >= matchLength || gamePoints[b] <= -matchLength) return a;
+  if (gamePoints[b] >= matchLength || gamePoints[a] <= -matchLength) return b;
   return null;
 }
 
@@ -43,11 +44,14 @@ export function finishDeal(
   const worth = dealWorth(points, target, bid);
   const made = worth > 0;
   // SCORE-6
-  const updated = { ...gamePoints, [team]: Math.max(gamePoints[team] + worth, -MATCH_POINTS) };
+  const updated = {
+    ...gamePoints,
+    [team]: Math.max(gamePoints[team] + worth, -settings.matchLength),
+  };
   const events: GameEvent[] = [
     { type: 'deal-scored', team, made, points, target, gamePoints: worth },
   ];
-  const winner = matchWinner(updated);
+  const winner = matchWinner({ gamePoints: updated, settings });
   if (winner) events.push({ type: 'match-won', team: winner });
   return {
     stage: { name: 'finished', ...contract, outcome: made ? 'made' : 'failed', gamePoints: worth },

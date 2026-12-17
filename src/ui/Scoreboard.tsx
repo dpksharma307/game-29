@@ -14,15 +14,28 @@ const bidText = (bid: number, seat: Seat, you: Seat) =>
 const targetText = (target: number, bid: number) =>
   target === bid ? String(target) : `${String(target)} (was ${String(bid)})`;
 
-/** The red and the black six of a team, with one symbol uncovered for each game point. */
-function Sixes({ team, gamePoints }: { team: Team; gamePoints: number }) {
+interface SixesProps {
+  team: Team;
+  gamePoints: number;
+  matchLength: number;
+}
+
+/**
+ * The red and the black six of a team, with one symbol uncovered for each game point.
+ * A match to 3 does not use the last three symbols (MATCH-5).
+ */
+function Sixes({ team, gamePoints, matchLength }: SixesProps) {
   return (
     <span className={styles.sixes} aria-hidden="true">
       {sixesFor(team, gamePoints).map(({ suit, uncovered }) => (
         <span key={suit} className={styles.six} data-six={suit} data-red={isRed(suit)}>
           {[1, 2, 3, 4, 5, 6].map((place) => (
-            <span key={place} data-uncovered={place <= uncovered}>
-              {place <= uncovered ? suit : ''}
+            <span
+              key={place}
+              data-uncovered={place <= uncovered}
+              data-unused={place > matchLength}
+            >
+              {place > matchLength ? '×' : place <= uncovered ? suit : ''}
             </span>
           ))}
         </span>
@@ -68,7 +81,11 @@ export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boo
               <td>{inPlay ? inPlay.points[team] : 0}</td>
               <td>
                 <span className={styles.spoken}>{signed(view.gamePoints[team])}</span>
-                <Sixes team={team} gamePoints={view.gamePoints[team]} />
+                <Sixes
+                  team={team}
+                  gamePoints={view.gamePoints[team]}
+                  matchLength={view.settings.matchLength}
+                />
               </td>
             </tr>
           ))}

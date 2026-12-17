@@ -25,6 +25,7 @@ Settings are chosen before a match and fixed until it ends.
 | SET-1 | Minimum bid | 16, 17 | 16 |
 | SET-2 | Direction | counter-clockwise, clockwise | counter-clockwise |
 | SET-3 | Last-trick point | off, on | off |
+| SET-5 | Match length | 6, 3 | Against the computer always 6. Online 3, unless the host chooses 6 |
 
 **SET-4.** The maximum bid is the total number of points in a deal: 28, or 29 with the last-trick point on.
 
@@ -116,18 +117,18 @@ Settings are chosen before a match and fixed until it ends.
 - **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target. If they are below, it loses 1, or 2 under `SCORE-5`.
 - **SCORE-4.** The defenders' game points do not change.
 - **SCORE-5.** A bidding team that misses its target and takes less than half of its **bid** loses 2 game points. The bid counts here, not a target changed by a pair. With a bid of 20, 10 points or more lose 1 and 9 or fewer lose 2. With a bid of 17, 9 points lose 1 and 8 lose 2.
-- **SCORE-6.** A score never goes below -6. A team at -5 that loses 2 is at -6 and has lost the match.
+- **SCORE-6.** A score never goes below minus the match length (`SET-5`). In a match to 6, a team at -5 that loses 2 is at -6 and has lost the match. In a match to 3, the same happens at -2.
 
 ## Winning the match
 
 - **MATCH-1.** Both teams start at 0 game points.
-- **MATCH-2.** A team that reaches +6 wins the match.
-- **MATCH-3.** A team that reaches -6 loses the match.
+- **MATCH-2.** A team that reaches plus the match length wins the match: +6, or +3 in a match to 3.
+- **MATCH-3.** A team that reaches minus the match length loses the match: -6, or -3 in a match to 3.
 - **MATCH-4.** The match ends immediately in either case. Both cannot happen at once, because only one team's score changes per deal.
 
 ### Showing the score
 
-- **MATCH-5.** The match score is shown with sixes. Each team has a red six for plus and a black six for minus. One of the six suit symbols is uncovered for each game point: on the red six when the score is above 0, and on the black six when it is below. At 0, nothing is uncovered. A full red six has won the match, and a full black six has lost it.
+- **MATCH-5.** The match score is shown with sixes. Each team has a red six for plus and a black six for minus. One of the six suit symbols is uncovered for each game point: on the red six when the score is above 0, and on the black six when it is below. At 0, nothing is uncovered. A full red six has won the match, and a full black six has lost it. A match to 3 uses only three symbols of each six. The other three are crossed out.
 - **MATCH-6.** South and North have 6♥ and 6♠. East and West have 6♦ and 6♣.
 
 Points taken during a deal are shown as numbers.
@@ -256,7 +257,8 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 | PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |
 | SCORE-1 | All eight tricks are always played | Stop once the result is certain |
 | SCORE-5 | Less than half of the original bid loses 2 | Half of the target after a pair |
-| SCORE-6 | A score stops at -6 | It could show -7 |
+| SCORE-6 | A score stops at -6, or at -3 in a match to 3 | It could show -7 |
+| SET-5 | A match to 3 is won at +3 and lost at -3 | Only +3 ends it |
 | TRUMP-5, TRUMP-6 | Joker is hidden, revealed and cancelled like a suit | Announce it at once |
 | PAIR-8 | No pairs with Joker | |
 | LOOK-1 | The last trick stays available after a new deal starts | It clears |

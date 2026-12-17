@@ -27,7 +27,7 @@ export function startDeal(state: MatchState, deck: readonly Card[]): MatchState 
   if (deck.length !== DECK.length || !DECK.every((card) => deck.includes(card))) {
     throw new Error('A deal needs a deck of exactly the 32 different cards.');
   }
-  if (matchWinner(state.gamePoints)) throw new Error('The match is over.');
+  if (matchWinner(state)) throw new Error('The match is over.');
   const { settings } = state;
   const dealer = nextDealer(state);
   const cards = dealPackets(

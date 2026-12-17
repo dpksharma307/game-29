@@ -136,6 +136,7 @@ test.each<[string, (draft: Draft) => unknown]>([
   ['no settings', (draft) => ({ ...draft, settings: undefined })],
   ['unknown settings', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 3 } })],
   ['the old minimum of 15', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 15 } })],
+  ['an unknown match length', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, matchLength: 4 } })],
   ['an unknown dealer', (draft) => ({ ...draft, firstDealer: 'up' })],
   ['no steps', (draft) => ({ ...draft, steps: undefined })],
   ['a repeated card', (draft) => {
@@ -207,7 +208,8 @@ test('a match saved by the version published on 2026-12-16 goes on', () => {
     seat: 'south',
     dealer: 'west',
     gamePoints: { 'south-north': -1, 'east-west': 0 },
-    settings: { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true },
+    // It is from before SET-5, so it is a match to 6.
+    settings: { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true, matchLength: 6 },
   });
   expect(hand).toEqual(['K♠', '7♠', '10♥', 'Q♥', '10♣']);
   playSession(session, 1, () => false);
@@ -235,11 +237,16 @@ test.each<[string, () => TextStore]>([
   expect(saves.working).toBe(false);
 });
 
-test('SET-1, SET-2, SET-3: the settings used last are remembered, and damaged ones are not', () => {
+test('SET-1, SET-2, SET-3, SET-5: the settings used last are remembered, and damaged ones are not', () => {
   const { texts, saves } = memoryStore();
   expect(saves.working).toBe(true);
   expect(saves.loadSettings()).toEqual(DEFAULT_SETTINGS);
-  const own: Settings = { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true };
+  const own: Settings = {
+    minimumBid: 17,
+    direction: 'clockwise',
+    lastTrickPoint: true,
+    matchLength: 3,
+  };
   saves.saveSettings(own);
   expect(saves.loadSettings()).toEqual(own);
   expect(new GameSession({ settings: own }).getSnapshot().view.settings).toEqual(own);

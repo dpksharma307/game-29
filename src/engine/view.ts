@@ -68,7 +68,7 @@ export function viewFor(state: MatchState, seat: Seat): SeatView {
     settings,
     dealer,
     gamePoints,
-    matchWinner: matchWinner(gamePoints),
+    matchWinner: matchWinner(state),
     deal: deal && {
       hand: deal.hands[seat],
       handSizes: {

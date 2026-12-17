@@ -86,3 +86,8 @@
 .six [data-uncovered='true'] {
   background: #fff;
 }
+
+.six [data-unused='true'] {
+  background: #64748b;
+  color: #e2e8f0;
+}

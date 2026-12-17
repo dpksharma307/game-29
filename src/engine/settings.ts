@@ -7,12 +7,15 @@ export interface Settings {
   readonly direction: Direction;
   /** SET-3 */
   readonly lastTrickPoint: boolean;
+  /** SET-5: the game points that win the match, or lose it below zero. */
+  readonly matchLength: 3 | 6;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   minimumBid: 16,
   direction: 'counter-clockwise',
   lastTrickPoint: false,
+  matchLength: 6,
 };
 
 /** SET-4 */

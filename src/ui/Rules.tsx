@@ -11,7 +11,7 @@ interface RulesProps {
 /** The house rules of this match, a summary of the game, and the way out. */
 export function Rules({ settings, saving, onLeave }: RulesProps) {
   const [leaving, setLeaving] = useState(false);
-  const { minimumBid, direction, lastTrickPoint } = settings;
+  const { minimumBid, direction, lastTrickPoint, matchLength } = settings;
   const total = lastTrickPoint ? 29 : 28;
   return (
     <div className={styles.rules}>
@@ -20,6 +20,7 @@ export function Rules({ settings, saving, onLeave }: RulesProps) {
         <li>Minimum bid: {minimumBid}</li>
         <li>Direction: {direction}</li>
         <li>Last-trick point: {lastTrickPoint ? 'on' : 'off'}</li>
+        <li>Match: first to {matchLength}</li>
       </ul>
       {!saving && <p>This match is not being saved, because the browser does not allow it.</p>}
 
@@ -61,8 +62,9 @@ export function Rules({ settings, saving, onLeave }: RulesProps) {
       <h3>Scoring</h3>
       <p>
         Only the bidding team’s score changes: +1 if it reaches the target and −1 if not, or −2 if it
-        takes less than half of its bid. A team wins the match at +6 and loses it at −6. One symbol is
-        uncovered for each point, on the red six for plus and on the black six for minus.
+        takes less than half of its bid. A team wins the match at +{matchLength} and loses it at −
+        {matchLength}. One symbol is uncovered for each point, on the red six for plus and on the
+        black six for minus.{matchLength === 3 && ' The crossed-out symbols are not used.'}
       </p>
 
       <div className={styles.leave}>
