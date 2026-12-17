@@ -21,7 +21,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [x] |
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [x] |
 | 11. Release | The finished game at a web address or on your own machine | [x] |
-| 12. Trump reveal | A coin flip that reveals trump | [ ] |
+| 12. Trump reveal | A coin flip that reveals trump | [x] |
 
 ## Phases
 
