@@ -207,7 +207,10 @@ The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a fre
 - **Reasons:** a browser does not tell a page why a connection was refused. So the server accepts it and closes it with a code of its own (`CLOSE` in `protocol.ts`).
 - **Sending:** after each change, every player gets their own snapshot, but only if something changed for them. So a declined pair is invisible to the others (PAIR-7, PAIR-9).
 - **Storing:** each step is one row, written before anyone is told. A table that was stopped or asleep plays its steps again. Another match on the same table adds its steps after the old ones, because deleting rows counts as writing them.
-- **Sleeping:** a table without a running pause leaves memory and costs nothing. Its connections stay open. The browser tests its connection every 15 seconds, which Cloudflare answers without waking the table.
+- **Time limits:** `table.ts` keeps one clock for the current turn, and one for the next player who has been gone for too long. They are ordinary timers in memory. After a stop they start anew, so nobody loses a turn because of the server (TIME-1 to TIME-5). Each player is told only when a clock starts or stops, and their screen counts down by itself.
+- **Bots that take over:** the running match can change who plays a seat at any moment. Their moves are stored like any others. That a connected player only watches is kept with their connection.
+- **Silent players:** the browser tests its connection every 15 seconds, which Cloudflare answers without waking the table. While a clock is running, the server closes connections that it has not heard from for 35 seconds. A page that nobody sees does not connect again until it is looked at.
+- **Sleeping:** a table without a running pause or clock leaves memory and costs nothing. Its connections stay open. So a table sleeps while only one person is playing, or nobody, but not while several are.
 - **Protection:** only pages from `ORIGINS` may use the server. One address can create about 5 tables and connect about 60 times a minute, which Cloudflare counts. A table that is not started is deleted after an hour.
 - **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer. `npm run release:preview` publishes such a build below `/preview/`.
 

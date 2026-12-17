@@ -383,7 +383,11 @@ test.each<[string, readonly Seat[]]>([
       expect(next.states.length).toBeGreaterThan(length);
     });
     // The move itself arrived, also when it was what woke the table.
-    expect(await countSteps(created.table)).toBe(steps + 1);
+    // A bot may have played since then.
+    const stored = await runInDurableObject(stubOf(created.table), (_, { storage }) =>
+      storage.sql.exec<{ step: string }>('SELECT step FROM steps WHERE number = ?', steps + 1).one().step,
+    );
+    expect(JSON.parse(stored)).toMatchObject({ seat: next.snapshot.view.seat });
   }
   if (how === 'stopped') expect(stages).toEqual(new Set(['auction', 'choosing-trump', 'playing']));
   expect(interruptions).toBeGreaterThan(how === 'stopped' ? 10 : 3);

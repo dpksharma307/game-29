@@ -87,7 +87,6 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
       room={room}
       snapshot={snapshot}
       saves={saves}
-      onLeave={onLeave}
       onGiveUpSeat={giveUpSeat}
     />
   );
@@ -122,12 +121,11 @@ interface OnlineTableProps {
   room: RoomView;
   snapshot: Snapshot;
   saves: Saves;
-  onLeave: () => void;
   onGiveUpSeat: () => void;
 }
 
 function OnlineTable(props: OnlineTableProps) {
-  const { session, state, room, snapshot, saves, onLeave, onGiveUpSeat } = props;
+  const { session, state, room, snapshot, saves, onGiveUpSeat } = props;
   const [hidesOthers, setHidesOthers] = useState(() => saves.loadHidesMessages());
   const { view } = snapshot;
   const names: Names = Object.fromEntries(room.members.map(({ seat, name }) => [seat, name]));

@@ -6,13 +6,14 @@ import { CLOSE } from '../../src/match/protocol';
 import { recordFromText, recordToText, type MatchRecord } from '../../src/match/record';
 import { MatchRunner } from '../../src/match/runner';
 import { Room, SILENT_TIME } from '../../src/server/room';
-import { GONE_TIME } from '../../src/server/table';
 import { pick } from '../support/random-play';
 import { openRoom, playToEnd, seatFour, SETTINGS, Visitor } from '../support/room';
 import { seededSource } from '../support/seeded';
 import { findTwins } from '../support/twins';
 
+// Written out, because these are the rules.
 const TURN = 30_000;
+const GONE_TIME = 60_000;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -47,6 +48,18 @@ function playUntil(players: Players, isReached: (player: Visitor) => boolean) {
     } else vi.advanceTimersByTime(100);
   }
   throw new Error('It never happened');
+}
+
+function playUntilResult(players: Players) {
+  const [first] = players;
+  for (let steps = 0; first && steps < 5000; steps++) {
+    if (stageOf(first)?.name === 'finished' && !first.last('state').snapshot.trickWinner) return;
+    const player = actorOf(players);
+    const [action] = player ? actionsOf(player) : [];
+    if (player && action) player.say({ type: 'act', action });
+    else vi.advanceTimersByTime(100);
+  }
+  throw new Error('The deal does not end');
 }
 
 function startFour(seed?: number) {
@@ -498,6 +511,30 @@ test('TIME-3: a new match on the same table begins with everyone who is there', 
   vi.advanceTimersByTime(1);
   expect(asha.view.members.some(({ bot }) => bot)).toBe(false);
   expect(ben.isIdle).toBe(false);
+});
+
+test('TIME-5: someone who only watches is not waited for, and is not the host', () => {
+  const { visit, stored } = openRoom();
+  const [asha, ben] = [visit('hash-a'), visit('hash-b')];
+  asha.sit('Asha', 'south');
+  ben.sit('Ben', 'east');
+  asha.say({ type: 'start' });
+  vi.advanceTimersByTime(0);
+  // A bot takes Asha's seat, while Asha still looks on.
+  asha.say({ type: 'leave' });
+  expect(asha.closed).toBeNull();
+  expect(ben.view).toMatchObject({ host: 'east', members: [{ away: false, bot: true }, { bot: false }] });
+  playUntil([ben], () => true);
+  const clocks = ben.received.filter((message) => message.type === 'clock');
+  expect(clocks.at(-1)?.seat ?? null).toBeNull();
+  const { length } = stepsOf({ stored });
+  vi.advanceTimersByTime(3_600_000);
+  expect(stepsOf({ stored })).toHaveLength(length);
+  // The next deal starts as soon as Ben is ready.
+  playUntilResult([ben]);
+  ben.say({ type: 'ready' });
+  vi.advanceTimersByTime(0);
+  expect(stageOf(ben)?.name).toBe('auction');
 });
 
 test('SET-6: against the computer there is no limit', () => {

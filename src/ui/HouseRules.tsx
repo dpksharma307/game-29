@@ -18,6 +18,48 @@ interface HouseRulesProps {
 /** Chooses the house rules for the next match (SET-1 to SET-3, online also SET-5 and SET-6). */
 export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: HouseRulesProps) {
   const [, right, , left] = seatsFrom(you);
+  const minimumBid = (
+    <Choice
+      legend="Minimum bid"
+      help={hasHelp ? 'The lowest bid in an auction, and the lowest target after a pair.' : null}
+      options={[
+        { value: 16, label: '16' },
+        { value: 17, label: '17' },
+      ]}
+      chosen={settings.minimumBid}
+      onChoose={(minimumBid) => {
+        onChange({ ...settings, minimumBid });
+      }}
+    />
+  );
+  const direction = (
+    <Choice
+      legend="Direction"
+      help={hasHelp ? `Counter-clockwise, ${compassName(right)} plays after you. Clockwise, ${compassName(left)} does.` : null}
+      options={[
+        { value: 'counter-clockwise', label: 'Counter-clockwise' },
+        { value: 'clockwise', label: 'Clockwise' },
+      ]}
+      chosen={settings.direction}
+      onChoose={(direction) => {
+        onChange({ ...settings, direction });
+      }}
+    />
+  );
+  const lastTrickPoint = (
+    <Choice
+      legend="Last-trick point"
+      help={hasHelp ? 'One extra point for the last trick. A deal is then worth 29 points instead of 28.' : null}
+      options={[
+        { value: false, label: 'Off' },
+        { value: true, label: 'On' },
+      ]}
+      chosen={settings.lastTrickPoint}
+      onChoose={(lastTrickPoint) => {
+        onChange({ ...settings, lastTrickPoint });
+      }}
+    />
+  );
   return (
     <>
       {isOnline && (
@@ -48,42 +90,21 @@ export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: House
           }}
         />
       )}
-      <Choice
-        legend="Minimum bid"
-        help={hasHelp ? 'The lowest bid in an auction, and the lowest target after a pair.' : null}
-        options={[
-          { value: 16, label: '16' },
-          { value: 17, label: '17' },
-        ]}
-        chosen={settings.minimumBid}
-        onChoose={(minimumBid) => {
-          onChange({ ...settings, minimumBid });
-        }}
-      />
-      <Choice
-        legend="Direction"
-        help={hasHelp ? `Counter-clockwise, ${compassName(right)} plays after you. Clockwise, ${compassName(left)} does.` : null}
-        options={[
-          { value: 'counter-clockwise', label: 'Counter-clockwise' },
-          { value: 'clockwise', label: 'Clockwise' },
-        ]}
-        chosen={settings.direction}
-        onChoose={(direction) => {
-          onChange({ ...settings, direction });
-        }}
-      />
-      <Choice
-        legend="Last-trick point"
-        help={hasHelp ? 'One extra point for the last trick. A deal is then worth 29 points instead of 28.' : null}
-        options={[
-          { value: false, label: 'Off' },
-          { value: true, label: 'On' },
-        ]}
-        chosen={settings.lastTrickPoint}
-        onChoose={(lastTrickPoint) => {
-          onChange({ ...settings, lastTrickPoint });
-        }}
-      />
+      {isOnline ? (
+        <>
+          <div className={styles.row}>
+            {minimumBid}
+            {lastTrickPoint}
+          </div>
+          {direction}
+        </>
+      ) : (
+        <>
+          {minimumBid}
+          {direction}
+          {lastTrickPoint}
+        </>
+      )}
     </>
   );
 }

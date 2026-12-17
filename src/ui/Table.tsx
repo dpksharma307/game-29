@@ -137,10 +137,10 @@ export function Table({
                     <span className={styles.clock} data-urgent={isUrgent}>
                       {seconds} s{isUrgent && ' left'}
                     </span>
-                  )}
+                  )}{' '}
                   {[
                     ...onlineNotes(seat, result !== null, online),
-                    ...seatNotes(view, seat, seat === toAct, seat === trickWinner),
+                    ...seatNotes(view, seat, seat === toAct, seat === trickWinner, seat === clock?.seat),
                   ].join(' · ')}
                 </span>
                 {online?.said
@@ -190,7 +190,7 @@ export function Table({
           <p className={styles.message} role="alert">
             {messageText(shownRefusal)}
           </p>
-        ) : online?.isTimeUp && !result ? (
+        ) : online?.isTimeUp && !result && !online.bots.includes(you.seat) ? (
           <p className={styles.message} role="alert">
             Time is up. A bot played for you.
           </p>
@@ -312,12 +312,14 @@ function onlineNotes(seat: Seat, hasResult: boolean, online?: OnlineExtras): str
   return hasResult && online?.ready.includes(seat) ? ['Ready'] : [];
 }
 
-function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean): string[] {
+function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean, hasClock: boolean): string[] {
   const stage = view.deal?.stage;
   if (!stage) return [];
   const notes: string[] = [];
   if (wonTrick) notes.push('Won the trick');
-  if (isTurn) notes.push(seat === view.seat ? 'Your turn' : 'Thinking…');
+  if (isTurn && seat === view.seat) notes.push('Your turn');
+  // A clock says it already, and leaves no room for more.
+  else if (isTurn && !hasClock) notes.push('Thinking…');
   if (stage.name === 'auction') {
     if (stage.passed.includes(seat)) notes.push('Passed');
     if (stage.highest?.seat === seat) notes.push(`Bid ${String(stage.highest.bid)}`);

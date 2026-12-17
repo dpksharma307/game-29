@@ -370,6 +370,74 @@ test('the link is copied where there is no menu for sharing, or shown if that fa
   expect(await overflow(asha.page)).toEqual([0, 0]);
 });
 
+test('a bot plays for a friend who closes the page, until they come back', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const [asha, ben] = [await newFriend(browser, 'Asha'), await newFriend(browser, 'Ben')];
+  const link = await createTable(asha);
+  await join(ben, link, 'East');
+  await asha.page.getByRole('button', { name: /^Start/ }).click();
+  const seat = asha.page.getByRole('listitem').filter({ hasText: 'Ben, East' });
+  await playTogether([asha, ben], () => choices(asha.page).first().isVisible());
+  await ben.page.close();
+  await expect(seat).toContainText('Away');
+  // Asha has no limit now, and waits. Here the 60 seconds take 20.
+  await expect(seat).toContainText('Bot is playing', { timeout: 30_000 });
+  await expect(seat).not.toContainText('Away');
+  // The match goes on without Ben.
+  const log = asha.page.getByRole('log', { name: 'What has happened' });
+  await playTogether([asha], async () => (await log.innerText()).includes('Ben plays'));
+
+  ben.page = await ben.context.newPage();
+  await ben.page.goto(link);
+  await expect(ben.page.getByRole('listitem').filter({ hasText: 'Ben, East' })).toContainText('You');
+  await expect(seat).not.toContainText('Bot is playing');
+  await playTogether([asha, ben], isOver(asha));
+  await expect(ben.page.getByRole('heading', { name: /win the match/ })).toBeVisible();
+  expect([...asha.errors, ...ben.errors]).toEqual([]);
+});
+
+test('a player who does not answer sees the time, loses the turn and can play on', async ({ browser }, { project }) => {
+  test.setTimeout(120_000);
+  const { viewport } = project.use;
+  const [asha, ben] = [
+    await newFriend(browser, 'Wwwwwwwwwwww', { viewport }), await newFriend(browser, 'Mmmmmmmmmmmm', { viewport }),
+  ];
+  const link = await createTable(asha);
+  await join(ben, link, 'East');
+  await asha.page.getByRole('button', { name: /^Start/ }).click();
+  const check = async ({ page }: typeof asha, screen: string) => {
+    expect(await breaches(page), screen).toEqual([]);
+    expect(await overflow(page), screen).toEqual([0, 0]);
+    expect(await overlaps(page), screen).toEqual([]);
+  };
+  const isTimeUp = ben.page.getByText('Time is up. A bot played for you.');
+  const playOn = ben.page.getByRole('button', { name: 'Play on' });
+  // Ben never answers. The time is the same on both screens, and here 30 seconds take 10.
+  await playTogether([asha], () => choices(ben.page).first().isVisible());
+  for (const { page } of [asha, ben]) {
+    await expect(page.getByRole('listitem').filter({ hasText: 'Mmmmmmmmmmmm' })).toContainText(/\d+ s left/);
+  }
+  await expect(ben.page.getByText('10 seconds left.')).toBeAttached();
+  await expect(asha.page.getByText('10 seconds left.')).toHaveCount(0);
+  await check(ben, 'the last seconds');
+  await check(asha, 'the last seconds of another player');
+  await expect(isTimeUp).toBeVisible({ timeout: 15_000 });
+  await check(ben, 'time is up');
+
+  // During the deal, and not only with its result.
+  const hand = ben.page.getByRole('group', { name: 'Your hand' }).getByRole('button');
+  const isBotPlaying = ben.page.getByRole('listitem').filter({ hasText: 'Bot is playing' });
+  await playTogether([asha], async () => (await isBotPlaying.isVisible()) && (await hand.count()) > 0);
+  await expect(asha.page.getByRole('listitem').filter({ hasText: 'Mmmmmmmmmmmm' })).toContainText('Bot is playing');
+  await expect(choices(ben.page).filter({ hasNotText: 'Play on' })).toHaveCount(0);
+  await check(ben, 'a bot is playing');
+  await check(asha, 'a bot is playing for another player');
+  await playOn.click();
+  await expect(playOn).toHaveCount(0);
+  await expect(asha.page.getByRole('listitem').filter({ hasText: 'Mmmmmmmmmmmm' })).not.toContainText('Bot is playing');
+  await playTogether([asha], () => choices(ben.page).first().isVisible());
+});
+
 test('every friends screen meets WCAG AA and fits', async ({ browser }, { project }) => {
   test.setTimeout(90_000);
   const { viewport } = project.use;

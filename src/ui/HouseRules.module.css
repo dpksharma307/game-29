@@ -43,3 +43,10 @@
   outline: 3px solid #fde047;
   outline-offset: 2px;
 }
+
+/* Online there is more to choose, so two short choices share a line. */
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}

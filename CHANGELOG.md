@@ -2,6 +2,13 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 16: Staying connected
+
+- At an online table each turn has 30 seconds, or 60 if the host chooses so (SET-6). Everyone sees the time left. When it is up, a bot plays that turn, and in the auction it passes.
+- A bot takes over from a player who has been gone for 60 seconds, has missed two turns in a row, or has left. Everyone sees it. The player gets the seat back when they return.
+- Nobody has a limit while no other person is waiting, and the match stands still when nobody is playing.
+- The server notices phones that lose their connection without a word.
+
 ## Phase 15: Friends' tables
 
 - Friends can play together: one creates a table and shares its link, the others enter a name and choose a seat, and bots fill the empty seats. Until the release in phase 17, only a preview offers this.
