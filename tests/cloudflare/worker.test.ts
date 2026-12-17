@@ -531,18 +531,20 @@ test('TIME-3: a connection that only answers tests of the connection still count
   expect(age).toBeLessThan(10_000);
 });
 
-test('a table from before there was a time for a turn goes on', async () => {
+test('SET-6, SET-7: a table from before there was a time for a turn, or doubling, goes on', async () => {
   const created = await create(['south']);
   const stub = stubOf(created.table);
   await runInDurableObject(stub, (_, { storage }) => {
     const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
     expect(json).toContain('"turnTime":30');
-    storage.sql.exec('UPDATE info SET json = ?', json.replace(',"turnTime":30', ''));
+    expect(json).toContain('"doubling":false');
+    const older = json.replace(',"turnTime":30', '').replace(',"doubling":false', '');
+    storage.sql.exec('UPDATE info SET json = ?', older);
   });
   await abortAllDurableObjects();
   const client = await Client.open(created, 'south');
   await until(() => {
-    expect(client.room?.settings.turnTime).toBe(30);
+    expect(client.room?.settings).toMatchObject({ turnTime: 30, doubling: false });
     expect(client.snapshot.actions.length).toBeGreaterThan(0);
   });
 });

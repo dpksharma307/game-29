@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 import type { Seat } from '../../src/engine/seats';
-import { DEFAULT_SETTINGS } from '../../src/engine/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import type { ClientMessage, ServerMessage } from '../../src/match/protocol';
 import type { MatchRecord } from '../../src/match/record';
 import { Room, type Member, type VisitorConnection } from '../../src/server/room';
@@ -59,9 +59,9 @@ interface Stored {
   record?: MatchRecord;
 }
 
-export function openRoom(stored: Stored = { members: [] }, alreadyShown = false, seed = 3) {
+export function openRoom(stored: Stored = { members: [] }, alreadyShown = false, seed = 3, changes: Partial<Settings> = {}) {
   const room = new Room({
-    settings: SETTINGS,
+    settings: { ...SETTINGS, ...changes },
     ...stored,
     alreadyShown,
     saveMembers: (members) => {
@@ -85,8 +85,8 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
 }
 
 /** Four friends, of whom Asha came first. */
-export function seatFour(seed?: number) {
-  const open = openRoom(undefined, false, seed);
+export function seatFour(seed?: number, changes?: Partial<Settings>) {
+  const open = openRoom(undefined, false, seed, changes);
   const [asha, ben, chitra, dev] = ['hash-a', 'hash-b', 'hash-c', 'hash-d'].map(open.visit);
   if (!asha || !ben || !chitra || !dev) throw new Error('Nobody came');
   asha.sit('Asha', 'south');

@@ -50,3 +50,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
 }
+
+.note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+}

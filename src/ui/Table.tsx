@@ -203,7 +203,7 @@ export function Table({
       <Announcer
         dealEvents={dealEvents}
         you={you}
-        prompt={result ? null : promptFor(view, actions)}
+        prompt={result ? null : promptFor(view, actions, you)}
         {...(online && {
           said: online.said,
           warning: isUrgent && clock?.seat === you.seat ? `${String(FEW_SECONDS)} seconds left.` : null,
@@ -238,7 +238,7 @@ export function Table({
                 {online.playOn}
               </div>
             ) : (
-              <Controls view={view} actions={actions} onAct={act} />
+              <Controls view={view} you={you} actions={actions} onAct={act} />
             )}
             <Hand hand={hand} actions={actions} onPlay={act} />
           </>
@@ -301,7 +301,9 @@ function seatClass(position: Position, active: boolean): string {
 
 function turnOf({ deal }: SeatView): Seat | null {
   const stage = deal?.stage;
-  if (stage?.name === 'auction' || stage?.name === 'playing') return stage.turn;
+  if (stage?.name === 'auction' || stage?.name === 'doubling' || stage?.name === 'playing') {
+    return stage.turn;
+  }
   return stage?.name === 'choosing-trump' ? stage.bidder : null;
 }
 

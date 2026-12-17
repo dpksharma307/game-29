@@ -11,6 +11,7 @@ import type {
   Outcome,
   PlayedCard,
   Playing,
+  Stakes,
   Trick,
 } from './state';
 import { pointsTaken } from './tricks';
@@ -18,6 +19,7 @@ import { pointsTaken } from './tricks';
 interface ContractView {
   readonly bidder: Seat;
   readonly bid: number;
+  readonly stakes: Stakes;
   readonly target: number;
   /** Null while this seat may not know it (TRUMP-3). */
   readonly trump: Trump | null;
@@ -25,6 +27,16 @@ interface ContractView {
   readonly pairDeclaredBy: Seat | null;
   readonly tricks: readonly Trick[];
   readonly points: Readonly<Record<Team, number>>;
+}
+
+export interface DoublingView {
+  readonly name: 'doubling';
+  readonly bidder: Seat;
+  readonly bid: number;
+  readonly stakes: 1 | 2;
+  readonly turn: Seat;
+  /** Null for everyone but the bidder (TRUMP-3). */
+  readonly trump: Trump | null;
 }
 
 export interface PlayingView extends ContractView {
@@ -45,7 +57,7 @@ export interface FinishedView extends ContractView {
 export interface DealView {
   readonly hand: readonly Card[];
   readonly handSizes: Readonly<Record<Seat, number>>;
-  readonly stage: Auction | ChoosingTrump | PlayingView | FinishedView;
+  readonly stage: Auction | ChoosingTrump | DoublingView | PlayingView | FinishedView;
 }
 
 /** Everything one seat may know. This is all that bots and the interface ever get. */
@@ -93,6 +105,15 @@ function stageView(stage: Deal['stage'], seat: Seat, settings: Settings): DealVi
       };
     case 'choosing-trump':
       return { name: 'choosing-trump', bidder: stage.bidder, bid: stage.bid };
+    case 'doubling':
+      return {
+        name: 'doubling',
+        bidder: stage.bidder,
+        bid: stage.bid,
+        stakes: stage.stakes,
+        turn: stage.turn,
+        trump: stage.bidder === seat ? stage.trump : null,
+      };
     case 'playing':
       return {
         name: 'playing',
@@ -120,6 +141,7 @@ function contractView(
   return {
     bidder: stage.bidder,
     bid: stage.bid,
+    stakes: stage.stakes,
     target: stage.target,
     trump: stage.trumpRevealed || stage.bidder === seat ? stage.trump : null,
     trumpRevealed: stage.trumpRevealed,

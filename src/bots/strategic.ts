@@ -3,6 +3,7 @@ import { DECK, pointsOf } from '../engine/cards';
 import type { PlayingView, SeatView } from '../engine/view';
 import { bestTrump } from './bidding';
 import type { Bot } from './bot';
+import { shouldDouble, shouldRedouble } from './doubling';
 import { knowledgeFrom, PARTNER, winning } from './knowledge';
 import { bestCard, valueOfAsking } from './play';
 
@@ -32,6 +33,10 @@ function chooseFor(view: SeatView, actions: readonly Action[]): Action | undefin
     case 'choosing-trump': {
       const { trump } = bestTrump(hand);
       return actions.find((action) => action.type === 'choose-trump' && action.trump === trump);
+    }
+    case 'doubling': {
+      const raises = stage.stakes === 1 ? shouldDouble(hand, stage) : shouldRedouble(hand, stage);
+      return actions.find((action) => (action.type === 'decline-double') !== raises);
     }
     case 'playing': {
       if (stage.pairOffered) {

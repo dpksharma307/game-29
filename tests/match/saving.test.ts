@@ -208,8 +208,8 @@ test('a match saved by the version published on 2026-12-16 goes on', () => {
     seat: 'south',
     dealer: 'west',
     gamePoints: { 'south-north': -1, 'east-west': 0 },
-    // It is from before SET-5, so it is a match to 6.
-    settings: { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true, matchLength: 6 },
+    // It is from before SET-5 and SET-7, so it is a match to 6 without doubling.
+    settings: { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true, matchLength: 6, doubling: false },
   });
   expect(hand).toEqual(['K♠', '7♠', '10♥', 'Q♥', '10♣']);
   playSession(session, 1, () => false);
@@ -237,7 +237,7 @@ test.each<[string, () => TextStore]>([
   expect(saves.working).toBe(false);
 });
 
-test('SET-1, SET-2, SET-3, SET-5: the settings used last are remembered, and damaged ones are not', () => {
+test('SET-1, SET-2, SET-3, SET-5, SET-7: the settings used last are remembered, and damaged ones are not', () => {
   const { texts, saves } = memoryStore();
   expect(saves.working).toBe(true);
   expect(saves.loadSettings()).toEqual(DEFAULT_SETTINGS);
@@ -246,6 +246,7 @@ test('SET-1, SET-2, SET-3, SET-5: the settings used last are remembered, and dam
     direction: 'clockwise',
     lastTrickPoint: true,
     matchLength: 3,
+    doubling: true,
     turnTime: 60,
   };
   saves.saveSettings(own);

@@ -1,5 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { collectErrors } from './support';
+import { choose, collectErrors } from './support';
 
 /** The only build in these tests that knows a table server. */
 export const HOME = '/development/';
@@ -23,7 +23,7 @@ export async function createTable({ page, name }: Friend, choices: readonly stri
   await page.goto(HOME);
   await page.getByRole('button', { name: 'Play with friends' }).click();
   await page.getByLabel('Your name').fill(name);
-  for (const choice of choices) await page.getByRole('radio', { name: choice, exact: true }).check();
+  for (const choice of choices) await choose(page, choice);
   await page.getByRole('button', { name: 'Create table' }).click();
   await expect(page.getByRole('heading', { name: 'Your table' })).toBeVisible();
   expect(page.url()).toMatch(/#table=[0-9a-f]{64}$/);

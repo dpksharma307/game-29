@@ -21,6 +21,20 @@ export interface ChoosingTrump {
   readonly bid: number;
 }
 
+/** The game points that a deal is worth: more once it is doubled or redoubled (DOUBLE-4). */
+export type Stakes = 1 | 2 | 4;
+
+/** Trump is chosen, and the last four cards are still to be dealt (DOUBLE-1). */
+export interface Doubling {
+  readonly name: 'doubling';
+  readonly bidder: Seat;
+  readonly bid: number;
+  readonly trump: Trump;
+  /** At 1 the defenders are asked, and at 2 the bidding team. */
+  readonly stakes: 1 | 2;
+  readonly turn: Seat;
+}
+
 export interface PlayedCard {
   readonly seat: Seat;
   readonly card: Card;
@@ -37,6 +51,7 @@ export interface Trick {
 interface Contract {
   readonly bidder: Seat;
   readonly bid: number;
+  readonly stakes: Stakes;
   /** The points the bidding team needs. It starts as the bid, and a pair can change it. */
   readonly target: number;
   readonly trump: Trump;
@@ -61,7 +76,7 @@ export type Outcome = 'made' | 'failed' | 'cancelled';
 export interface Finished extends Contract {
   readonly name: 'finished';
   readonly outcome: Outcome;
-  /** What the deal was worth to the bidding team: 1, -1 or -2, or 0 if it was cancelled. */
+  /** What the bidding team gained or lost. 0 if the deal was cancelled. */
   readonly gamePoints: number;
 }
 
@@ -69,7 +84,7 @@ export interface Deal {
   readonly hands: Readonly<Record<Seat, readonly Card[]>>;
   /** The cards still to be dealt, in order. */
   readonly undealt: readonly Card[];
-  readonly stage: Auction | ChoosingTrump | Playing | Finished;
+  readonly stage: Auction | ChoosingTrump | Doubling | Playing | Finished;
 }
 
 /** Everything about a match, including hidden cards. Never give it to a bot or the interface. */

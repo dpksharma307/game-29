@@ -53,6 +53,7 @@ test('a result reads right from West, whose partner is East', () => {
     name: 'finished',
     bidder: 'west',
     bid: 18,
+    stakes: 1,
     target: 18,
     trump: '♠',
     trumpRevealed: true,

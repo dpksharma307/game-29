@@ -13,7 +13,7 @@ const southDeals = (changes: Partial<Settings> = {}) =>
   newMatch({ ...DEFAULT_SETTINGS, ...changes }, 'south');
 
 test('a new match has its settings, its dealer, no deal and no game points', () => {
-  const settings: Settings = { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true, matchLength: 3, turnTime: 60 };
+  const settings: Settings = { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true, matchLength: 3, doubling: true, turnTime: 60 };
   expect(newMatch(settings, 'west')).toEqual({
     settings,
     dealer: 'west',

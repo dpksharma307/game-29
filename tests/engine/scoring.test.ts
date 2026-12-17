@@ -158,7 +158,7 @@ test.each([
   ['EX-17', 20, 16, 9, -2],
   ['EX-18', 18, 22, 10, -1],
 ] as const)('%s: bid %i, target %i and %i points change the score by %i', (_, bid, target, points, worth) => {
-  expect(dealWorth(points, target, bid)).toBe(worth);
+  expect(dealWorth(points, target, bid, 1)).toBe(worth);
 });
 
 test('SCORE-5: less than half of the bid loses 2', () => {

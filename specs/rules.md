@@ -27,6 +27,7 @@ Settings are chosen before a match and fixed until it ends.
 | SET-3 | Last-trick point | off, on | off |
 | SET-5 | Match length | 6, 3 | Against the computer always 6. Online 3, unless the host chooses 6 |
 | SET-6 | Time for a turn | 30 seconds, 60 seconds | Online 30 seconds, unless the host chooses 60. Against the computer there is no limit |
+| SET-7 | Doubling | off, on | off |
 
 **SET-4.** The maximum bid is the total number of points in a deal: 28, or 29 with the last-trick point on.
 
@@ -44,16 +45,17 @@ Settings are chosen before a match and fixed until it ends.
 1. Shuffle and deal four cards each.
 2. Auction.
 3. The bidder chooses trump secretly.
-4. Deal four more cards each.
-5. Play eight tricks. Trump may be revealed and a pair declared along the way.
-6. Score the deal, or cancel it.
+4. With doubling on, the defenders may double and the bidding team may redouble.
+5. Deal four more cards each.
+6. Play eight tricks. Trump may be revealed and a pair declared along the way.
+7. Score the deal, or cancel it.
 
 ## Dealing
 
 - **DEAL-1.** The first dealer of a match is chosen at random.
 - **DEAL-2.** After a scored deal, the next player becomes dealer. After a cancelled deal, the same player deals again.
 - **DEAL-3.** Every deal uses a fresh, uniformly random shuffle of all 32 cards. Nothing about the score, the settings or who is human affects it.
-- **DEAL-4.** Each player gets four cards before the auction and four more after trump is chosen, starting with the player next to the dealer.
+- **DEAL-4.** Each player gets four cards before the auction and four more after trump is chosen, starting with the player next to the dealer. With doubling on, the last answer comes first (`DOUBLE-1`).
 - **DEAL-5.** A deal is never cancelled because of the cards a player receives.
 
 ## Auction
@@ -73,6 +75,20 @@ Settings are chosen before a match and fixed until it ends.
 - **TRUMP-4.** No card is set aside. The bidder plays from a full hand of eight.
 - **TRUMP-5.** With Joker, no suit is trump and no card has trump power, so the highest card of the suit led wins every trick. A J of another suit cannot win.
 - **TRUMP-6.** Joker is hidden and revealed in the same way as a suit. A player who asks for trump and is shown Joker may play any card. If nobody asks, the deal is cancelled (`SCORE-2`).
+
+## Doubling
+
+These rules apply only with `SET-7` on.
+
+- **DOUBLE-1.** The defenders may double after trump is chosen and before the last four cards are dealt. Everyone decides with four cards in hand, and trump stays hidden.
+- **DOUBLE-2.** The defenders are asked one after the other, in the direction of play, starting after the bidder. Each says "double" or "no". As soon as one doubles, the other is not asked.
+- **DOUBLE-3.** After a double, the bidder may redouble. If the bidder says no, their partner may. There is nothing above a redouble.
+- **DOUBLE-4.** A deal is worth 1 game point, 2 if doubled and 4 if redoubled. The bidding team gains that if it reaches its target and loses that if it does not. A pair moves the target, but not what the deal is worth.
+- **DOUBLE-5.** In a doubled or redoubled deal, `SCORE-5` does not apply: taking less than half of the bid costs no more than any other failure.
+- **DOUBLE-6.** A score never goes above plus the match length, as `SCORE-6` says for minus.
+- **DOUBLE-7.** Every answer is public and cannot be taken back. It belongs to one deal. If the deal is cancelled (`SCORE-2`), the next one starts without a double.
+
+With Joker, doubling works the same, and nobody is told that it is Joker. A dealer who had to take the bid (`BID-5`) can be doubled too.
 
 ## Playing tricks
 
@@ -115,9 +131,9 @@ Settings are chosen before a match and fixed until it ends.
 
 - **SCORE-1.** All eight tricks are played, even if the result is already certain.
 - **SCORE-2.** If trump was never revealed, the deal is cancelled and no game points change.
-- **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target. If they are below, it loses 1, or 2 under `SCORE-5`.
+- **SCORE-3.** Otherwise, the bidding team gains 1 game point if its card points are equal to or above the target. If they are below, it loses 1, or 2 under `SCORE-5`. A double changes this (`DOUBLE-4`).
 - **SCORE-4.** The defenders' game points do not change.
-- **SCORE-5.** A bidding team that misses its target and takes less than half of its **bid** loses 2 game points. The bid counts here, not a target changed by a pair. With a bid of 20, 10 points or more lose 1 and 9 or fewer lose 2. With a bid of 17, 9 points lose 1 and 8 lose 2.
+- **SCORE-5.** A bidding team that misses its target and takes less than half of its **bid** loses 2 game points. The bid counts here, not a target changed by a pair. With a bid of 20, 10 points or more lose 1 and 9 or fewer lose 2. With a bid of 17, 9 points lose 1 and 8 lose 2. This does not apply to a doubled deal (`DOUBLE-5`).
 - **SCORE-6.** A score never goes below minus the match length (`SET-5`). In a match to 6, a team at -5 that loses 2 is at -6 and has lost the match. In a match to 3, the same happens at -2.
 
 ## Winning the match
@@ -138,8 +154,8 @@ Points taken during a deal are shown as numbers.
 
 These rules apply only to online tables. Against the computer nobody else waits.
 
-- **TIME-1.** A player has 30 seconds (or 60, `SET-6`) for each action: a bid, choosing trump, asking for trump or playing a card. The time starts when the player can act, so not while a trick or the reveal is still shown. Everyone sees the time left. The wait for a pair has its own 5 seconds (`PAIR-9`) and no other limit.
-- **TIME-2.** When the time is up, a bot acts for that player, knowing only what that seat may know. In the auction it passes. Otherwise it plays as the bots always do, up to and including the card.
+- **TIME-1.** A player has 30 seconds (or 60, `SET-6`) for each action: a bid, choosing trump, answering about a double, asking for trump or playing a card. The time starts when the player can act, so not while a trick or the reveal is still shown. Everyone sees the time left. The wait for a pair has its own 5 seconds (`PAIR-9`) and no other limit.
+- **TIME-2.** When the time is up, a bot acts for that player, knowing only what that seat may know. In the auction it passes, and it neither doubles nor redoubles. Otherwise it plays as the bots always do, up to and including the card.
 - **TIME-3.** A bot takes over a seat when its player has been gone for 60 seconds, has missed two turns in a row, or has chosen to leave. It plays at the normal pace of bots, and bids as they do. Everyone sees that a bot is playing. A player counts as gone when the connection is closed, or when nothing has been heard from it for 35 seconds. The 60 seconds count from when it was last heard.
 - **TIME-4.** The player gets the seat back as soon as they return, with the full time if it is their turn. A player who was there all the time has to say that they want to play on. What the bot did stays.
 - **TIME-5.** A player has no time limit while no other person is waiting. Those whose seat a bot has taken over do not count as waiting. When no person is playing, the match stands still.
@@ -199,6 +215,22 @@ In EX-4, East's J♠ has no power because it was played before North asked. In E
 | EX-17 | 20 | 16 | 9 | -2 | Half of the bid, not of the target after a pair |
 | EX-18 | 18 | 22 | 10 | -1 | The defenders' pair raised the target, but half of the bid is 9 |
 
+### Doubled deals
+
+In a match to 6 unless stated. "Before" and "after" are the bidding team's score.
+
+| ID | Bid | Doubling | Target | Card points | Before | After | Why |
+|---|---|---|---|---|---|---|---|
+| EX-22 | 20 | doubled | 20 | 20 | 0 | +2 | DOUBLE-4 |
+| EX-23 | 20 | doubled | 20 | 15 | 0 | -2 | DOUBLE-4 |
+| EX-24 | 20 | doubled | 20 | 9 | 0 | -2 | Less than half, but no extra loss (DOUBLE-5) |
+| EX-25 | 20 | redoubled | 20 | 21 | 0 | +4 | DOUBLE-4 |
+| EX-26 | 20 | redoubled | 20 | 9 | 0 | -4 | DOUBLE-5 |
+| EX-27 | 20 | doubled | 16 | 17 | 0 | +2 | The pair lowered the target and nothing else |
+| EX-28 | 20 | doubled | 20 | 22 | +5 | +6, match won | DOUBLE-6 |
+| EX-29 | 20 | redoubled | 20 | 19 | 0, match to 3 | -3, match lost | SCORE-6 |
+| EX-30 | 20 | redoubled | 20 | any, trump never revealed | 0 | 0 | SCORE-2, DOUBLE-7 |
+
 ### A trick with Joker
 
 | ID | Trump | State before the trick | Cards | Winner | Points | Rules |
@@ -250,7 +282,7 @@ South deals, so East bids and leads first. This example shows the rules, not the
 
 ## Not in the first release
 
-Double and redouble, single hand, seventh card, "ditto" bids, the Bangladesh marriage limits, and cancelling a deal because of weak hands or defenders with no trump. Each needs its own rules here before it is built.
+Single hand, seventh card, "ditto" bids, the Bangladesh marriage limits, and cancelling a deal because of weak hands or defenders with no trump. Each needs its own rules here before it is built.
 
 ## Confirmed decisions
 
@@ -268,6 +300,9 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 | PLAY-2 | The bidder may lead hidden trump freely | They may lead it only when they have no other suit, as in 28 |
 | SCORE-1 | All eight tricks are always played | Stop once the result is certain |
 | SCORE-5 | Less than half of the original bid loses 2 | Half of the target after a pair |
+| DOUBLE-1 | Doubling comes before the last four cards | With all eight cards in hand |
+| DOUBLE-5 | Less than half of the bid costs nothing extra in a doubled deal | Twice as much, or one point more |
+| DOUBLE-2 | Players are asked one at a time | Whoever calls first |
 | SCORE-6 | A score stops at -6, or at -3 in a match to 3 | It could show -7 |
 | SET-5 | A match to 3 is won at +3 and lost at -3 | Only +3 ends it |
 | TRUMP-5, TRUMP-6 | Joker is hidden, revealed and cancelled like a suit | Announce it at once |

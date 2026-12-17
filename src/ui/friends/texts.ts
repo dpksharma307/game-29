@@ -33,11 +33,19 @@ export const problemText = (problem: SeatProblem): string =>
   })[problem];
 
 /** The house rules in one line. */
-export const settingsText = ({ matchLength, turnTime, minimumBid, direction, lastTrickPoint }: Settings) =>
+export const settingsText = ({
+  matchLength,
+  turnTime,
+  minimumBid,
+  direction,
+  lastTrickPoint,
+  doubling,
+}: Settings) =>
   [
     `First to ${String(matchLength)}`,
     `minimum bid ${String(minimumBid)}`,
     direction,
     `last-trick point ${lastTrickPoint ? 'on' : 'off'}`,
+    `doubling ${doubling ? 'on' : 'off'}`,
     `${String(turnTime)} s a turn`,
   ].join(', ');

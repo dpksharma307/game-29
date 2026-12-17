@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { pairHolder, pairMayExist } from '../../src/engine/pair';
+import { TRUMPS } from '../../src/engine/cards';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import { LiveMatch, PAIR_WAIT, TRICK_PAUSE } from '../../src/match/live';
+import { DEFAULT_SETTINGS } from '../../src/engine/settings';
+import { BOT_PAUSE, LiveMatch, PAIR_WAIT, TRICK_PAUSE } from '../../src/match/live';
+import type { MatchRecord } from '../../src/match/record';
 import { checkHidesSecrets } from '../support/hidden';
 import { Follower } from '../support/follower';
 import { pick } from '../support/random-play';
@@ -124,6 +127,74 @@ test('PAIR-3, PAIR-9: no answer means not now, and keeps the pair', () => {
     expect(stage).toMatchObject({ pairDeclaredBy: null, pairOffered: false });
     match.stop();
   }
+});
+
+test('TRUMP-3, DOUBLE-2: until the bidder is asked, no trump changes what the others are sent, or when', () => {
+  let answers = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const follower = new Follower();
+    let record: MatchRecord | undefined;
+    const save = (next: MatchRecord) => {
+      record = { ...next, steps: [...next.steps] };
+      follower.follow(next);
+    };
+    const match = new LiveMatch({
+      people: ['south'],
+      settings: { ...DEFAULT_SETTINGS, doubling: true },
+      save,
+      random: seededSource(seed),
+    });
+    match.start();
+    while (follower.actors.size === 0 || follower.state.deal?.stage.name !== 'doubling') {
+      const [action] = match.look('south').actions;
+      if (action) match.act('south', action);
+      else vi.advanceTimersByTime(BOT_PAUSE);
+      if (follower.state.deal?.stage.name === 'playing') throw new Error('Nobody was asked');
+    }
+    match.stop();
+    const { stage } = follower.state.deal;
+    if (!record || stage.bidder === 'south') continue;
+    const found = record;
+    const last = found.steps.length - 1;
+    const logs = TRUMPS.map((trump) => {
+      const log: string[] = [];
+      const twin = new LiveMatch({
+        people: ['south'],
+        record: {
+          ...found,
+          steps: found.steps.map((step, index) =>
+            index === last ? { seat: stage.bidder, action: { type: 'choose-trump', trump } } : step,
+          ),
+        },
+        random: seededSource(seed),
+      });
+      const start = Date.now();
+      const note = () => {
+        log.push(`${String(Date.now() - start)} ${JSON.stringify(twin.look('south'))}`);
+      };
+      twin.subscribe(note);
+      twin.start();
+      vi.advanceTimersByTime(0);
+      for (let waits = 0; waits < 3; waits++) {
+        const now = twin.look('south').view.deal?.stage;
+        if (now?.name !== 'doubling' || now.turn === stage.bidder) break;
+        if (twin.turn === 'south') twin.act('south', { type: 'decline-double' });
+        else {
+          // Every bot takes the same time for its answer.
+          const { length } = log;
+          vi.advanceTimersByTime(BOT_PAUSE - 1);
+          expect(log).toHaveLength(length);
+          vi.advanceTimersByTime(1);
+          expect(log.length).toBeGreaterThan(length);
+          answers++;
+        }
+      }
+      twin.stop();
+      return log;
+    });
+    for (const log of logs) expect(log).toEqual(logs[0]);
+  }
+  expect(answers).toBeGreaterThan(100);
 });
 
 test('someone whose turn it is not cannot act', () => {

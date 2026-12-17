@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../../src/engine/settings';
 import { recordToText } from '../../src/match/record';
 import { MatchRunner } from '../../src/match/runner';
 import { seededSource } from '../support/seeded';
-import { collectErrors, openGame, overflow, playUntil, usable } from './support';
+import { choose, collectErrors, openGame, overflow, playUntil, usable } from './support';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
@@ -84,12 +84,13 @@ test('the settings are used, shown and remembered, and the match can be left', a
   await page.goto('/');
   await page.getByRole('radio', { name: '17' }).check();
   await page.getByRole('radio', { name: 'Clockwise', exact: true }).check();
-  await page.getByRole('radio', { name: 'On', exact: true }).check();
+  await choose(page, 'Last-trick point: On');
+  await choose(page, 'Doubling: On');
   expect(await overflow(page)).toEqual([0, 0]);
   await button(page, 'Start match').click();
   await button(page, 'Rules').click();
   const dialog = page.getByRole('dialog', { name: 'Rules' });
-  for (const text of ['Minimum bid: 17', 'Direction: clockwise', 'Last-trick point: on', '29 points']) {
+  for (const text of ['Minimum bid: 17', 'Direction: clockwise', 'Last-trick point: on', '29 points', 'Doubling: on', 'may then redouble']) {
     await expect(dialog).toContainText(text);
   }
 
@@ -97,8 +98,11 @@ test('the settings are used, shown and remembered, and the match can be left', a
   await dialog.getByRole('button', { name: 'No, stay' }).click();
   await dialog.getByRole('button', { name: 'Leave this match' }).click();
   await dialog.getByRole('button', { name: 'Yes, leave' }).click();
-  for (const name of ['17', 'Clockwise', 'On']) {
+  for (const name of ['17', 'Clockwise']) {
     await expect(page.getByRole('radio', { name, exact: true })).toBeChecked();
+  }
+  for (const name of ['Last-trick point', 'Doubling']) {
+    await expect(page.getByRole('group', { name }).getByRole('radio', { name: 'On' })).toBeChecked();
   }
   // The match is gone, so a reload does not bring it back.
   await page.reload();
@@ -146,7 +150,7 @@ test('nobody plays while a panel is open', async ({ page }) => {
 function savedWideAuction(): string {
   for (let seed = 1; seed < 1000; seed++) {
     const runner = new MatchRunner({
-      settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: true, matchLength: 6, turnTime: 30 },
+      settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: true, matchLength: 6, doubling: false, turnTime: 30 },
       random: seededSource(seed),
       bots: { east: strategicBot, north: strategicBot, west: strategicBot },
     });

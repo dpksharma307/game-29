@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import { DEFAULT_SETTINGS } from '../../src/engine/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import { BOT_PAUSE, LiveMatch, PAIR_WAIT, REVEAL_PAUSE, TRICK_PAUSE } from '../../src/match/live';
 import { CLOSE } from '../../src/match/protocol';
 import { recordFromText, recordToText, type MatchRecord } from '../../src/match/record';
@@ -62,8 +62,8 @@ function playUntilResult(players: Players) {
   throw new Error('The deal does not end');
 }
 
-function startFour(seed?: number) {
-  const open = seatFour(seed);
+function startFour(seed?: number, changes?: Partial<Settings>) {
+  const open = seatFour(seed, changes);
   open.asha.say({ type: 'start' });
   vi.advanceTimersByTime(0);
   return open;
@@ -90,6 +90,50 @@ test('TIME-1, TIME-2: each kind of turn ends after 30 seconds, not before', () =
     expect(open.all.filter((other) => other.count('time-up') > 0)).toEqual([player]);
     vi.clearAllTimers();
   }
+});
+
+test('TIME-2: whoever does not answer about a double has said no, also with every reason to raise', () => {
+  const asked = { double: 0, redouble: 0 };
+  for (let seed = 1; seed <= 12; seed++) {
+    const open = startFour(seed, { doubling: true });
+    playUntil(open.all, (one) => actionsOf(one).some(({ type }) => type === 'double'));
+    // Every second table has a double, so that the bidding team is asked too.
+    if (seed % 2) actor(open.all).say({ type: 'act', action: { type: 'double' } });
+    while (stageOf(open.asha)?.name === 'doubling') {
+      const player = actor(open.all);
+      const question = actionsOf(player)[0]?.type;
+      if (question === 'double' || question === 'redouble') asked[question]++;
+      expect(player.last('clock')).toEqual({ type: 'clock', seat: player.view.you, left: TURN });
+      const { length } = stepsOf(open);
+      vi.advanceTimersByTime(TURN - 1);
+      expect(stepsOf(open)).toHaveLength(length);
+      vi.advanceTimersByTime(1);
+      expect(stepsOf(open)[length]).toEqual({ seat: player.view.you, action: { type: 'decline-double' } });
+      expect(player.count('time-up')).toBe(1);
+    }
+    expect(stageOf(open.asha)).toMatchObject({ name: 'playing', stakes: seed % 2 ? 2 : 1 });
+    vi.clearAllTimers();
+  }
+  expect(asked).toEqual({ double: 12, redouble: 12 });
+});
+
+test('TIME-3: a bot that has taken over does answer about a double', () => {
+  // A defender with two Js, whose player has left.
+  for (let seed = 1; seed <= 400; seed++) {
+    const open = startFour(seed, { doubling: true });
+    const defender = playUntil(open.all, (one) => actionsOf(one).some(({ type }) => type === 'double'));
+    const { hand } = defender.last('state').snapshot;
+    if (hand.filter((card) => card.startsWith('J')).length < 2) {
+      vi.clearAllTimers();
+      continue;
+    }
+    defender.say({ type: 'leave' });
+    const { length } = stepsOf(open);
+    vi.advanceTimersByTime(BOT_PAUSE);
+    expect(stepsOf(open)[length]).toEqual({ seat: defender.view.you, action: { type: 'double' } });
+    return;
+  }
+  throw new Error('No such deal');
 });
 
 test('TIME-1: the time starts only when the player can act, and anew for each action', () => {
@@ -452,7 +496,7 @@ test('TIME-2, TIME-3, TIME-4: matches where people come, go and are slow always 
   const happened = { timeUps: 0, handOvers: 0, returns: 0, matches: 0 };
   for (let seed = 1; seed <= 60; seed++) {
     const random = seededSource(seed);
-    const open = seatFour(seed);
+    const open = seatFour(seed, { doubling: seed % 2 === 0 });
     const { room, visit } = open;
     let players = [...open.all];
     const hashes = players.map(({ hash }) => hash);

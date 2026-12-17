@@ -1,12 +1,13 @@
 import type { Action, GameEvent, Refusal } from './actions';
 import { legalAuctionActions, openAuction, pass, placeBid } from './auction';
 import { DECK, TRUMPS, type Card, type Trump } from './cards';
+import { decline, legalDoublingActions, openDoubling, raise } from './doubling';
 import { pairHolder, targetAfterPair } from './pair';
 import { askForTrump, legalPlayActions, playCard } from './play';
 import { finishDeal, matchWinner } from './scoring';
 import { nextSeat, type Direction, type Seat } from './seats';
 import type { Settings } from './settings';
-import type { ChoosingTrump, Deal, MatchState, Playing } from './state';
+import type { ChoosingTrump, Deal, Doubling, MatchState, Playing, Stakes } from './state';
 import { TRICKS_PER_DEAL } from './tricks';
 
 export type ActionResult =
@@ -55,6 +56,8 @@ export function legalActions(state: MatchState, seat: Seat): Action[] {
     case 'choosing-trump':
       // Any suit, held or not, or Joker (TRUMP-1).
       return seat === stage.bidder ? TRUMPS.map((trump) => ({ type: 'choose-trump', trump })) : [];
+    case 'doubling':
+      return seat === stage.turn ? legalDoublingActions(stage) : [];
     case 'playing':
       if (stage.pairOfferedTo) {
         return seat === stage.pairOfferedTo
@@ -84,6 +87,16 @@ export function applyAction(state: MatchState, seat: Seat, action: Action): Acti
 
   if (stage.name === 'choosing-trump' && seat === stage.bidder && action.type === 'choose-trump') {
     return chooseTrump(state, deal, stage, action.trump);
+  }
+
+  if (stage.name === 'doubling' && seat === stage.turn) {
+    // "redouble" is not an answer to the defenders' question, nor "double" to the bidders'.
+    if (action.type === (stage.stakes === 1 ? 'double' : 'redouble')) {
+      return afterAnswer(state, deal, stage, raise(stage));
+    }
+    if (action.type === 'decline-double') {
+      return afterAnswer(state, deal, stage, decline(stage, settings));
+    }
   }
 
   if (stage.name === 'playing' && stage.pairOfferedTo) {
@@ -124,18 +137,49 @@ function toResult(state: MatchState, deal: Deal, step: Step): ActionResult {
   };
 }
 
-/** Sets trump, which also deals the second four cards (DEAL-4). */
+/** Sets trump. With doubling on, the defenders are asked before anyone gets more cards (SET-7). */
 function chooseTrump(
   state: MatchState,
   deal: Deal,
-  { bidder, bid }: ChoosingTrump,
+  stage: ChoosingTrump,
   trump: Trump,
+): ActionResult {
+  // The choice stays secret, so the event does not name it (TRUMP-3).
+  const chosen: GameEvent = { type: 'trump-chosen', seat: stage.bidder };
+  if (state.settings.doubling) {
+    return toResult(state, deal, {
+      stage: openDoubling(stage, trump, state.settings),
+      events: [chosen],
+    });
+  }
+  return startPlay(state, deal, { ...stage, trump }, 1, [chosen]);
+}
+
+function afterAnswer(
+  state: MatchState,
+  deal: Deal,
+  stage: Doubling,
+  { next, event }: ReturnType<typeof raise>,
+): ActionResult {
+  return 'name' in next
+    ? toResult(state, deal, { stage: next, events: [event] })
+    : startPlay(state, deal, stage, next.stakes, [event]);
+}
+
+/** Deals the second four cards (DEAL-4) and opens play. */
+function startPlay(
+  state: MatchState,
+  deal: Deal,
+  { bidder, bid, trump }: Pick<Playing, 'bidder' | 'bid' | 'trump'>,
+  stakes: Stakes,
+  events: readonly GameEvent[],
 ): ActionResult {
   const { dealer, settings } = state;
   const stage: Playing = {
     name: 'playing',
     bidder,
     bid,
+    stakes,
     target: bid,
     trump,
     trumpRevealed: false,
@@ -149,8 +193,7 @@ function chooseTrump(
   return {
     ok: true,
     state: { ...state, deal: { ...dealPackets(deal, dealer, settings.direction), stage } },
-    // The choice stays secret, so the event does not name it (TRUMP-3).
-    events: [{ type: 'trump-chosen', seat: bidder }, { type: 'cards-dealt' }],
+    events: [...events, { type: 'cards-dealt' }],
   };
 }
 

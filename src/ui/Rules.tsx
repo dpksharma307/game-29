@@ -16,7 +16,7 @@ interface RulesProps {
 /** The house rules of this match, a summary of the game, and the way out. */
 export function Rules({ settings, notice, leaveText, onLeave, children }: RulesProps) {
   const [leaving, setLeaving] = useState(false);
-  const { minimumBid, direction, lastTrickPoint, matchLength } = settings;
+  const { minimumBid, direction, lastTrickPoint, matchLength, doubling } = settings;
   const total = lastTrickPoint ? 29 : 28;
   return (
     <div className={styles.rules}>
@@ -25,6 +25,7 @@ export function Rules({ settings, notice, leaveText, onLeave, children }: RulesP
         <li>Minimum bid: {minimumBid}</li>
         <li>Direction: {direction}</li>
         <li>Last-trick point: {lastTrickPoint ? 'on' : 'off'}</li>
+        <li>Doubling: {doubling ? 'on' : 'off'}</li>
         <li>Match: first to {matchLength}</li>
       </ul>
       {notice && <p>{notice}</p>}
@@ -42,6 +43,18 @@ export function Rules({ settings, notice, leaveText, onLeave, children }: RulesP
         {total}. If the others pass, the dealer must bid. The highest bidder secretly chooses a trump
         suit, or Joker for no trump. Then everyone gets four more cards.
       </p>
+
+      {doubling && (
+        <>
+          <h3>Doubling</h3>
+          <p>
+            Once trump is chosen, and before the last four cards, the bidder’s opponents may double.
+            The bidding team may then redouble. It wins or loses 2 points in a doubled deal and 4 in
+            a redoubled one. Taking less than half of the bid then costs nothing extra. A cancelled
+            deal does not count.
+          </p>
+        </>
+      )}
 
       <h3>Playing</h3>
       <p>

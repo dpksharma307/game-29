@@ -1,7 +1,7 @@
 import type { GameEvent } from './actions';
 import { teamOf, type Team } from './seats';
 import type { Settings } from './settings';
-import type { Finished, MatchState, Playing } from './state';
+import type { Finished, MatchState, Playing, Stakes } from './state';
 import { pointsTaken } from './tricks';
 
 type GamePoints = MatchState['gamePoints'];
@@ -17,10 +17,12 @@ export function matchWinner({
   return null;
 }
 
-/** What a deal is worth to the bidding team (SCORE-3, SCORE-5). */
-export function dealWorth(points: number, target: number, bid: number): 1 | -1 | -2 {
-  if (points >= target) return 1;
-  return points * 2 < bid ? -2 : -1;
+/** What the bidding team gains or loses (SCORE-3, DOUBLE-4). */
+export function dealWorth(points: number, target: number, bid: number, stakes: Stakes): number {
+  if (points >= target) return stakes;
+  // SCORE-5 counts only without a double (DOUBLE-5).
+  if (stakes === 1 && points * 2 < bid) return -2;
+  return -stakes;
 }
 
 /** Scores a deal after its eighth trick. */
@@ -29,8 +31,8 @@ export function finishDeal(
   gamePoints: GamePoints,
   settings: Settings,
 ): { stage: Finished; gamePoints: GamePoints; events: GameEvent[] } {
-  const { bidder, bid, target, trump, trumpRevealed, pairDeclaredBy, tricks } = stage;
-  const contract = { bidder, bid, target, trump, trumpRevealed, pairDeclaredBy, tricks };
+  const { bidder, bid, stakes, target, trump, trumpRevealed, pairDeclaredBy, tricks } = stage;
+  const contract = { bidder, bid, stakes, target, trump, trumpRevealed, pairDeclaredBy, tricks };
   if (!trumpRevealed) {
     return {
       stage: { name: 'finished', ...contract, outcome: 'cancelled', gamePoints: 0 }, // SCORE-2
@@ -41,12 +43,13 @@ export function finishDeal(
 
   const team = teamOf(bidder);
   const points = pointsTaken(tricks, settings)[team];
-  const worth = dealWorth(points, target, bid);
+  const worth = dealWorth(points, target, bid, stakes);
   const made = worth > 0;
-  // SCORE-6
+  // SCORE-6, DOUBLE-6
+  const { matchLength } = settings;
   const updated = {
     ...gamePoints,
-    [team]: Math.max(gamePoints[team] + worth, -settings.matchLength),
+    [team]: Math.min(Math.max(gamePoints[team] + worth, -matchLength), matchLength),
   };
   const events: GameEvent[] = [
     { type: 'deal-scored', team, made, points, target, gamePoints: worth },

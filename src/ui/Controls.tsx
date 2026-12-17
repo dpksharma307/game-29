@@ -3,17 +3,18 @@ import type { Trump } from '../engine/cards';
 import type { SeatView } from '../engine/view';
 import styles from './Controls.module.css';
 import { promptFor } from './prompt';
-import { isRed, trumpName, trumpText } from './text';
+import { isRed, trumpName, trumpText, type Viewer } from './text';
 
 interface ControlsProps {
   view: SeatView;
+  you: Viewer;
   actions: readonly Action[];
   onAct: (action: Action) => void;
 }
 
 /** What the player can do now, apart from playing a card from the hand. */
-export function Controls({ view, actions, onAct }: ControlsProps) {
-  const prompt = promptFor(view, actions);
+export function Controls({ view, you, actions, onAct }: ControlsProps) {
+  const prompt = promptFor(view, actions, you);
   return (
     <div className={styles.controls}>
       {prompt && <p className={styles.prompt}>{prompt}</p>}
@@ -48,6 +49,19 @@ export function Controls({ view, actions, onAct }: ControlsProps) {
                   onClick={act}
                 >
                   {trumpText(action.trump)}
+                </button>
+              );
+            case 'double':
+            case 'redouble':
+              return (
+                <button key="raise" type="button" className={styles.wide} onClick={act}>
+                  {action.type === 'double' ? 'Double' : 'Redouble'}
+                </button>
+              );
+            case 'decline-double':
+              return (
+                <button key="decline-double" type="button" className={styles.wide} onClick={act}>
+                  No
                 </button>
               );
             case 'ask-for-trump':

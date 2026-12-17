@@ -174,6 +174,9 @@ function actionFrom(value: unknown): Action {
   const action = objectFrom(value);
   switch (action.type) {
     case 'pass':
+    case 'double':
+    case 'redouble':
+    case 'decline-double':
     case 'ask-for-trump':
     case 'declare-pair':
     case 'decline-pair':

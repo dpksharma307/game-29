@@ -6,7 +6,7 @@ import type { Settings } from '../../src/engine/settings';
 import type { MatchState } from '../../src/engine/state';
 import { randomBelow, type RandomSource } from '../../src/match/random';
 
-export const ALL_SETTINGS: readonly Settings[] = ([16, 17] as const).flatMap((minimumBid) =>
+const choices = (doubling: boolean): Settings[] => ([16, 17] as const).flatMap((minimumBid) =>
   (['counter-clockwise', 'clockwise'] as const).flatMap((direction) =>
     [false, true].flatMap((lastTrickPoint) =>
       ([6, 3] as const).map((matchLength) => ({
@@ -14,11 +14,15 @@ export const ALL_SETTINGS: readonly Settings[] = ([16, 17] as const).flatMap((mi
         direction,
         lastTrickPoint,
         matchLength,
+        doubling,
         turnTime: 30 as const,
       })),
     ),
   ),
 );
+
+/** Every set of house rules, first without and then with doubling. */
+export const ALL_SETTINGS: readonly Settings[] = [...choices(false), ...choices(true)];
 
 export function pick<T>(items: readonly T[], random: RandomSource): T {
   const item = items[randomBelow(items.length, random)];
@@ -30,6 +34,9 @@ const CANDIDATES: readonly Action[] = [
   { type: 'pass' },
   ...Array.from({ length: 32 }, (_, bid): Action => ({ type: 'bid', bid })),
   ...(['♠', '♥', '♦', '♣', 'joker'] as const).map((trump): Action => ({ type: 'choose-trump', trump })),
+  { type: 'double' },
+  { type: 'redouble' },
+  { type: 'decline-double' },
   { type: 'ask-for-trump' },
   { type: 'declare-pair' },
   { type: 'decline-pair' },

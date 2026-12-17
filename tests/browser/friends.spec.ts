@@ -99,6 +99,58 @@ test('the published game offers online play, and contacts no server before someo
   expect(code).not.toContain('localhost');
 });
 
+test('friends double and redouble, and everyone sees what the deal counts', async ({ browser }, { project }) => {
+  test.setTimeout(120_000);
+  const { viewport } = project.use;
+  const friends = await Promise.all(NAMES.map((name) => newFriend(browser, name, { viewport })));
+  const [asha, ben, mary, dev] = friends;
+  if (!asha || !ben || !mary || !dev) throw new Error('Nobody came');
+  const link = await createTable(asha, ['Doubling: On', '60 seconds']);
+  await join(ben, link, 'East');
+  await join(mary, link, 'North');
+  await join(dev, link, 'West');
+  await expect(dev.page.getByText(/doubling on/)).toBeVisible();
+  const check = async (moment: string) => {
+    for (const { page, name } of friends) {
+      expect(await overflow(page), `${moment}, ${name}`).toEqual([0, 0]);
+      expect(await overlaps(page), `${moment}, ${name}`).toEqual([]);
+      expect(await breaches(page), `${moment}, ${name}`).toEqual([]);
+    }
+  };
+  await asha.page.getByRole('button', { name: 'Start match' }).click();
+
+  // Everyone passes, so the dealer bids 16 and is doubled.
+  const asked = async (name: string) => {
+    for (const { page } of friends) if (await page.getByRole('button', { name, exact: true }).isVisible()) return page;
+    return null;
+  };
+  // Only these are pressed, because the helper could answer the question in the same round.
+  await expect.poll(async () => {
+    for (const { page } of friends) {
+      const next = page.getByRole('button', { name: /^(Pass|Choose spades)$/ });
+      if (await next.isVisible()) await next.click({ timeout: 1000 }).catch(() => undefined);
+    }
+    return (await asked('Double')) !== null;
+  }, { intervals: [50], timeout: 30_000 }).toBe(true);
+  await expect((await asked('Double'))?.getByText(/bid 16\. Double\? Then .* win or lose 2 points\./).first() ?? asha.page.getByText('never')).toBeVisible();
+  await check('asked to double');
+  await (await asked('Double'))?.getByRole('button', { name: 'Double', exact: true }).click();
+  await expect.poll(async () => (await asked('Redouble')) !== null).toBe(true);
+  for (const { page } of friends) {
+    await expect(page.getByRole('definition').filter({ hasText: 'Counts 2' })).toBeVisible();
+    await expect(page.getByRole('log', { name: 'What has happened' })).toContainText(/doubles?\. This deal counts 2 points/);
+  }
+  await check('asked to redouble');
+  await (await asked('Redouble'))?.getByRole('button', { name: 'Redouble', exact: true }).click();
+  for (const { page } of friends) await expect(page.getByRole('definition').filter({ hasText: 'Counts 4' })).toBeVisible();
+  await check('redoubled');
+  // A match to 3 is over with this deal, unless nobody asks for trump.
+  await playTogether(friends, isOver(asha));
+  await expect(asha.page.getByText(/The deal was redoubled, so they (gain|lose) 4 game points\./)).toBeVisible();
+  await check('the result');
+  expect(friends.flatMap(({ errors }) => errors)).toEqual([]);
+});
+
 test('a link to the old preview leads to the same table in the game', async ({ browser }) => {
   const [asha, ben] = [await newFriend(browser, 'Asha'), await newFriend(browser, 'Ben')];
   const link = await createTable(asha);

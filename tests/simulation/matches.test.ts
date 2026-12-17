@@ -51,6 +51,7 @@ test.each(kinds)(
   (name, matches, makeBot) => {
     const wins = { 'south-north': 0, 'east-west': 0 };
     const seen = { made: 0, failed: 0, cancelled: 0, pairs: 0, joker: 0, lostTwo: 0 };
+    const raised = { 1: 0, 2: 0, 4: 0 };
     let mostDeals = 0;
 
     for (let seed = 1; seed <= matches; seed++) {
@@ -77,6 +78,7 @@ test.each(kinds)(
           const stage = runner.view('south').deal?.stage;
           if (stage?.name !== 'finished') throw new Error('The deal is stuck');
           seen[stage.outcome]++;
+          raised[stage.stakes]++;
           if (stage.pairDeclaredBy) seen.pairs++;
           const bidderSees = runner.view(stage.bidder).deal?.stage;
           if (bidderSees?.name === 'finished' && bidderSees.trump === 'joker') seen.joker++;
@@ -90,13 +92,14 @@ test.each(kinds)(
       if (winner) wins[winner]++;
     }
 
-    console.log(`${String(matches)} ${name} matches:`, wins, seen, `longest match: ${String(mostDeals)} deals`);
+    console.log(`${String(matches)} ${name} matches:`, wins, seen, `longest match: ${String(mostDeals)} deals`, 'deals by what they were worth:', raised);
     expect(wins['south-north'] + wins['east-west']).toBe(matches);
     // Every kind of deal and either winner must turn up for this to mean anything.
     const { cancelled, ...common } = seen;
     for (const count of [...Object.values(common), ...Object.values(wins)]) {
       expect(count).toBeGreaterThan(0);
     }
+    if (name === 'random') for (const count of Object.values(raised)) expect(count).toBeGreaterThan(0);
     // Bots that play well almost always ask for trump.
     if (name === 'random') expect(cancelled).toBeGreaterThan(0);
   },

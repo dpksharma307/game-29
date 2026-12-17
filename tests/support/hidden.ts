@@ -22,7 +22,9 @@ export function scrambleHidden(state: MatchState, seat: Seat, random: RandomSour
   const undealt = take(deal.undealt.length);
 
   let { stage } = deal;
-  if (stage.name === 'playing' || stage.name === 'finished') {
+  if (stage.name === 'doubling') {
+    if (stage.bidder !== seat) stage = { ...stage, trump: pick(TRUMPS, random) };
+  } else if (stage.name === 'playing' || stage.name === 'finished') {
     if (!stage.trumpRevealed && stage.bidder !== seat) {
       stage = { ...stage, trump: pick(TRUMPS, random) };
     }
@@ -52,8 +54,8 @@ export function checkHidesSecrets(state: MatchState, viewer: Seat, given: unknow
   if (leaked.length > 0) throw new Error(`INV-5 broken. ${viewer} can see ${leaked.join(' ')}.`);
 
   const { stage } = deal;
-  if (stage.name !== 'playing' && stage.name !== 'finished') return;
-  if (stage.trumpRevealed || stage.bidder === viewer) return;
+  if (stage.name === 'auction' || stage.name === 'choosing-trump') return;
+  if (stage.bidder === viewer || (stage.name !== 'doubling' && stage.trumpRevealed)) return;
   if (TRUMPS.some((trump) => seen.has(trump))) {
     throw new Error(`INV-5 broken. ${viewer} can see the choice of trump.`);
   }

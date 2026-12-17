@@ -76,8 +76,12 @@ export function Scoreboard({ view, you, revealing }: ScoreboardProps) {
     bid = bidText(stage.bid, stage.bidder, you);
   }
 
+  const stakes = stage && 'stakes' in stage ? stage.stakes : 1;
+
   let trump = 'None yet';
-  if (inPlay) {
+  if (stage?.name === 'doubling') {
+    trump = stage.trump ? `${trumpText(stage.trump)} (secret)` : 'Hidden';
+  } else if (inPlay) {
     const known = inPlay.trump && trumpText(inPlay.trump);
     if (revealing) trump = 'Revealing…';
     else if (inPlay.trumpRevealed) trump = `${known ?? ''} revealed`;
@@ -117,6 +121,7 @@ export function Scoreboard({ view, you, revealing }: ScoreboardProps) {
         <div>
           <dt>Bid</dt>
           <dd>{bid}</dd>
+          {stakes > 1 && <dd className={styles.stakes}>Counts {stakes}</dd>}
         </div>
         <div>
           <dt>Target</dt>

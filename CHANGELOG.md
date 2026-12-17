@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 18: Double and redouble
+
+- A new house rule, off by default, against the computer and online: the bidder's opponents can double a deal to 2 game points before the last four cards, and the bidding team can redouble it to 4.
+- In a doubled deal, taking less than half of the bid costs nothing extra.
+- The bots double and redouble when their cards give them a reason.
+
 ## Phase 17: Online release
 
 - The published game offers "Play with friends".

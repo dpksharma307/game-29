@@ -50,6 +50,7 @@ test('a view shows the seat its own hand, hand sizes and the public facts', () =
         name: 'playing',
         bidder: 'east',
         bid: 20,
+        stakes: 1,
         target: 20,
         trump: null,
         trumpRevealed: false,

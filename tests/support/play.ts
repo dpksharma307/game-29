@@ -49,13 +49,17 @@ export function call(state: MatchState, ...calls: string[]): MatchState {
   }, state);
 }
 
-/** The shortest way to the second part of a deal: three passes, then spades. */
+/** The shortest way to the second part of a deal: three passes, spades and no double. */
 export function finishAuction(state: MatchState): MatchState {
   let current = state;
   while (dealOf(current).stage.name === 'auction') {
     current = act(current, seatToAct(current), { type: 'pass' });
   }
-  return act(current, seatToAct(current), { type: 'choose-trump', trump: '♠' });
+  current = act(current, seatToAct(current), { type: 'choose-trump', trump: '♠' });
+  while (dealOf(current).stage.name === 'doubling') {
+    current = act(current, seatToAct(current), { type: 'decline-double' });
+  }
+  return current;
 }
 
 export function playingOf(state: MatchState): Playing {
@@ -89,6 +93,7 @@ export function position({ hands, trump, settings, stage }: Position): MatchStat
         name: 'playing',
         bidder: 'south',
         bid: 16,
+        stakes: 1,
         target: stage?.bid ?? 16,
         pairDeclaredBy: null,
         pairOfferedTo: null,

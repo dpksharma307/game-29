@@ -154,7 +154,8 @@ export class LiveMatch {
 
   /**
    * Plays one turn for the person who must act (TIME-2). In the auction this is a
-   * pass, because a bid would commit them to something they did not choose.
+   * pass and for a double a "no", because anything else would commit them to
+   * something they did not choose.
    */
   takeTurn(): void {
     const seat = this.turn;
@@ -163,7 +164,8 @@ export class LiveMatch {
     this.#after(
       this.#runner.playBot(
         (view, actions) =>
-          actions.find((action) => action.type === 'pass') ?? strategicBot(view, actions),
+          actions.find(({ type }) => type === 'pass' || type === 'decline-double') ??
+          strategicBot(view, actions),
       ),
     );
   }

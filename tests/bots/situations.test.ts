@@ -1,13 +1,13 @@
 import { expect, test } from 'vitest';
 import { strategicBot } from '../../src/bots/strategic';
 import type { Action } from '../../src/engine/actions';
-import { DECK } from '../../src/engine/cards';
+import { DECK, type Trump } from '../../src/engine/cards';
 import { legalActions, newMatch, startDeal } from '../../src/engine/match';
 import type { Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS } from '../../src/engine/settings';
 import type { MatchState, Playing, Trick } from '../../src/engine/state';
 import { viewFor } from '../../src/engine/view';
-import { call, cards, move, position, seatToAct } from '../support/play';
+import { act, call, cards, dealOf, move, position, seatToAct } from '../support/play';
 
 /** What the bot does when it is asked to act in this state. */
 function choice(state: MatchState): Action {
@@ -213,4 +213,44 @@ test('BOT-18: with Joker, keeps its J when it cannot win the trick', () => {
 test('the same view always gives the same choice', () => {
   const state = westLeads('A♥ 9♦ 8♣');
   expect(choice(state)).toEqual(choice(state));
+});
+
+/** A deal with doubling on, in which East wins the auction. South is asked second. */
+function doubled(hands: Record<Seat, string>, bid: number, trump: Trump, answers: string[]): MatchState {
+  const first = (['east', 'north', 'west', 'south'] as const).flatMap((seat) => cards(hands[seat]));
+  const deck = [...first, ...DECK.filter((card) => !first.includes(card))];
+  let state = startDeal(newMatch({ ...DEFAULT_SETTINGS, doubling: true }, 'south'), deck);
+  state = call(state, `east ${String(bid)}`);
+  while (dealOf(state).stage.name === 'auction') state = call(state, `${seatToAct(state)} pass`);
+  state = act(state, 'east', { type: 'choose-trump', trump });
+  for (const answer of answers) state = act(state, seatToAct(state), { type: answer } as Action);
+  return state;
+}
+
+const WEAK = { north: '7♥ 8♥ 7♦ 8♦', south: '7♣ 8♣ Q♦ K♦', west: 'Q♥ K♥ Q♣ K♣', east: 'A♠ 10♠ K♠ Q♠' };
+const no = { type: 'decline-double' };
+
+test('BOT-19: doubles with two Js, and not with one', () => {
+  expect(choice(doubled(WEAK, 18, '♠', []))).toEqual(no);
+  expect(choice(doubled({ ...WEAK, north: 'J♥ 9♥ A♥ 8♦' }, 20, '♠', []))).toEqual(no);
+  expect(choice(doubled({ ...WEAK, north: 'J♥ 8♥ J♦ 8♦' }, 18, '♠', []))).toEqual({ type: 'double' });
+  // The second defender decides by their own cards.
+  expect(choice(doubled({ ...WEAK, south: 'J♣ 8♣ J♦ K♦' }, 18, '♠', ['decline-double']))).toEqual({ type: 'double' });
+});
+
+test('BOT-20: doubles a bid that hardly any hand can make', () => {
+  expect(choice(doubled({ ...WEAK, north: 'J♥ 8♥ 7♦ 8♦' }, 21, '♠', []))).toEqual(no);
+  expect(choice(doubled({ ...WEAK, north: 'J♥ 8♥ 7♦ 8♦' }, 22, '♠', []))).toEqual({ type: 'double' });
+  expect(choice(doubled(WEAK, 22, '♠', []))).toEqual(no);
+  expect(choice(doubled(WEAK, 23, '♠', []))).toEqual({ type: 'double' });
+});
+
+test('BOT-21: redoubles only with four trumps and the two best, or with two Js as the partner', () => {
+  const strong = { ...WEAK, east: 'J♠ 9♠ K♠ Q♠' };
+  expect(choice(doubled(strong, 18, '♠', ['double']))).toEqual({ type: 'redouble' });
+  expect(choice(doubled(WEAK, 18, '♠', ['double']))).toEqual(no);
+  expect(choice(doubled(strong, 18, 'joker', ['double']))).toEqual(no);
+  expect(choice(doubled(WEAK, 18, '♠', ['double', 'decline-double']))).toEqual(no);
+  const helped = { ...WEAK, west: 'J♥ K♥ J♣ K♣' };
+  expect(choice(doubled(helped, 18, '♠', ['double', 'decline-double']))).toEqual({ type: 'redouble' });
 });

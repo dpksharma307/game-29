@@ -24,8 +24,15 @@ export async function openGame(
     window.setTimeout = (run, delay = 0, ...rest) => realSetTimeout(run, delay / 50, ...rest);
   }`);
   await page.goto(address);
-  for (const name of settings) await page.getByRole('radio', { name, exact: true }).check();
+  for (const name of settings) await choose(page, name);
   await page.getByRole('button', { name: /^(Start match|Play with computer)$/ }).click();
+}
+
+/** Chooses a house rule: "17", or "Doubling: On" where the name alone is not enough. */
+export async function choose(page: Page, choice: string) {
+  const [name = '', group] = choice.split(': ').reverse();
+  const within = group ? page.getByRole('group', { name: group }) : page;
+  await within.getByRole('radio', { name, exact: true }).check();
 }
 
 export function collectErrors(page: Page): string[] {

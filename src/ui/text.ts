@@ -97,6 +97,10 @@ export function cardName(card: Card): string {
 const says = (seat: Seat, you: Viewer, verb: string) =>
   `${seatName(seat, you)} ${seat === you.seat ? verb : /(s|ss|sh|ch)$/.test(verb) ? `${verb}es` : `${verb}s`}`;
 
+/** "You do not", but "East does not". */
+const doesNot = (seat: Seat, you: Viewer) =>
+  `${seatName(seat, you)} ${seat === you.seat ? 'do' : 'does'} not`;
+
 export const pointsText = (points: number) => `${String(points)} ${points === 1 ? 'point' : 'points'}`;
 
 export function eventText(event: GameEvent, you: Viewer): string {
@@ -109,6 +113,14 @@ export function eventText(event: GameEvent, you: Viewer): string {
       return `${says(event.seat, you, 'win')} the auction at ${String(event.bid)}.`;
     case 'trump-chosen':
       return `${says(event.seat, you, 'choose')} trump in secret.`;
+    case 'doubled':
+      return `${says(event.seat, you, 'double')}. This deal counts 2 points.`;
+    case 'redoubled':
+      return `${says(event.seat, you, 'redouble')}. This deal counts 4 points.`;
+    case 'double-declined':
+      return `${doesNot(event.seat, you)} double.`;
+    case 'redouble-declined':
+      return `${doesNot(event.seat, you)} redouble.`;
     case 'cards-dealt':
       return 'Everyone gets four more cards.';
     case 'trump-revealed':
@@ -159,13 +171,16 @@ export function resultText(settings: Settings, stage: FinishedView, you: Viewer)
   if (stage.outcome === 'cancelled') {
     return 'Nobody asked for trump, so the score does not change. The same player deals again.';
   }
-  const { bid, bidder, gamePoints, pairDeclaredBy, points, target } = stage;
+  const { bid, bidder, gamePoints, pairDeclaredBy, points, stakes, target } = stage;
   const [team, others] = teamsFrom(bidder);
-  const change = {
-    [1]: ', so they gain 1 game point.',
-    [-1]: ', so they lose 1 game point.',
-    [-2]: `. That is less than half of their bid of ${String(bid)}, so they lose 2 game points.`,
-  }[gamePoints];
+  const change =
+    stakes > 1
+      ? `. The deal was ${stakes === 2 ? 'doubled' : 'redoubled'}, so they ${gamePoints > 0 ? 'gain' : 'lose'} ${String(stakes)} game points.`
+      : {
+          [1]: ', so they gain 1 game point.',
+          [-1]: ', so they lose 1 game point.',
+          [-2]: `. That is less than half of their bid of ${String(bid)}, so they lose 2 game points.`,
+        }[gamePoints];
   const sentences = [
     `${teamName(team, you)} needed ${String(target)} and took ${pointsText(points[team])}${change ?? '.'}`,
     `${teamName(others, you)} took ${String(points[others])}.`,

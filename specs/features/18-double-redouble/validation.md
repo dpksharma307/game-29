@@ -18,6 +18,14 @@
 | In the browser | A person doubles, a bot or a friend redoubles, and the scoreboard, the log and the result show it. Every new screen fits 360 × 640, passes axe and works with the keyboard |
 | The game as it was | With doubling off, every screen against the computer shows the same text as the published version, except for the new setting |
 
+## What bots do
+
+| ID | Situation | Choice |
+|---|---|---|
+| BOT-19 | A defender holds two Js | Double. With one J, not at an ordinary bid |
+| BOT-20 | The bid is 22 and the defender holds one J, or it is 23 or more | Double |
+| BOT-21 | The deal is doubled | Redouble as the bidder with four trumps, J and 9 among them, or as the partner with two Js. Otherwise not |
+
 ## Deliberate failures
 
 Each change must make a test fail.

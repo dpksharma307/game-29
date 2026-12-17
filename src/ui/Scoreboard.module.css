@@ -64,6 +64,16 @@
   text-overflow: ellipsis;
 }
 
+/* Beside the word "Bid", because a long name needs the next line for itself. */
+.facts .stakes {
+  color: #fde047;
+}
+
+.facts .stakes,
+.facts dt {
+  order: -1;
+}
+
 /* Read aloud instead of the sixes. */
 .spoken {
   position: absolute;

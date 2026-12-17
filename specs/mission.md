@@ -46,7 +46,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 | When a pair can be declared | After trump is revealed and the team wins a trick, with neither card played | Same |
 | Lowest target after a pair | 15 or 16 | The minimum bid: 16 or 17 |
 | Trump never revealed | Deal cancelled | Same |
-| Double and redouble | Hand worth 2, then 4 | Optional, off |
+| Double and redouble | Hand worth 2, then 4 | A setting, off |
 | Single hand | One player tries to win all eight tricks alone with no trump, usually for 3 points either way | Optional, off |
 | Seventh card as trump | Bidder's seventh card sets trump and stays aside until revealed | Optional, off |
 | Joker (no trump) | Available in some versions | Always available to the bidder |
@@ -85,7 +85,7 @@ Decided 2026-12-16, built in phases 13 to 17. Players choose between playing wit
 ### Later
 
 - Online play with strangers, and whatever it needs, such as accounts or rankings.
-- Double, redouble, single hand and seventh card.
+- Single hand and seventh card.
 - Other regional rule sets, such as Lucknow, West Bengal and Bangladesh.
 - Guided tutorial and Hindi or other Indian language support.
 

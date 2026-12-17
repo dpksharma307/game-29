@@ -39,7 +39,7 @@ test.each<[readonly Seat[]]>([[['west']], [['south', 'north']], [['south', 'east
   'people in %j finish a match over real connections',
   async (people) => {
     const random = seededSource(people.length);
-    const settings: Settings = { ...DEFAULT_SETTINGS, matchLength: people.length > 2 ? 3 : 6 };
+    const settings: Settings = { ...DEFAULT_SETTINGS, matchLength: people.length > 2 ? 3 : 6, doubling: people.length % 2 === 0 };
     const received: ServerMessage[] = [];
     const result = await playOnline({
       address,

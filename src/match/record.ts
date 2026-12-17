@@ -46,12 +46,13 @@ export function recordFromText(text: string): MatchRecord {
 
 export function settingsFrom(value: unknown): Settings {
   // Saves from before SET-5 have no match length. Their matches were to 6.
-  // From before SET-6 they have no time for a turn either.
+  // From before SET-6 they have no time for a turn either, and from before SET-7 no doubling.
   const {
     minimumBid,
     direction,
     lastTrickPoint,
     matchLength = 6,
+    doubling = false,
     turnTime = 30,
   } = objectFrom(value);
   if (minimumBid !== 16 && minimumBid !== 17) throw new Error('Unknown minimum bid.');
@@ -60,8 +61,9 @@ export function settingsFrom(value: unknown): Settings {
   }
   if (typeof lastTrickPoint !== 'boolean') throw new Error('Unknown last-trick point.');
   if (matchLength !== 3 && matchLength !== 6) throw new Error('Unknown match length.');
+  if (typeof doubling !== 'boolean') throw new Error('Unknown choice for doubling.');
   if (turnTime !== 30 && turnTime !== 60) throw new Error('Unknown time for a turn.');
-  return { minimumBid, direction, lastTrickPoint, matchLength, turnTime };
+  return { minimumBid, direction, lastTrickPoint, matchLength, doubling, turnTime };
 }
 
 function stepFrom(value: unknown): RecordedStep {

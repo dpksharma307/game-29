@@ -94,6 +94,13 @@ Proposed, and accepted with the spec:
 
 **A consequence of decision 2:** a team that fails by less than half loses 2 points without a double, and 2 with one. A double therefore makes a difference only if the team succeeds, or fails with at least half of its bid.
 
+## Settled while building
+
+- **What the bots go by.** In 600,000 simulated deals our bots made 62% of their bids, but only 35% against a defender with two Js. So they double with two Js, or against a bid that hardly any hand can make (22 with one J, 23 without). That is about 1 deal in 38. Asking for less would lose points on average. The limits are BOT-19 to BOT-21 in validation.md.
+- **What a double gains.** On 600,000 other deals, a doubled bidding team lost 0.58 points a deal instead of 0.34. Of the redoubled bids, 55% were made.
+- **A page from before this release** goes blank when the doubling question comes. Loading the page again fixes it, and the player keeps the seat. The server cannot explain it, because such a page knows no message that would be true. This concerns only pages that were opened before the release, or within 10 minutes of it.
+- **Creating a table:** "Match: First to 3 or 6" became "First to: 3 or 6", so that doubling fits beside it.
+
 ## Sources
 
 Read on 2026-12-17: [Pagat](https://www.pagat.com/jass/29.html), [Z Level Labs](https://zlevellabs.com/29-card-game-rules/), [World of Card Games](https://worldofcardgames.com/how-to-play-twenty-nine) and [Game Rules](https://gamerules.com/rules/twenty-nine-card-game/). All four give 2 and 4 game points, for winning and for losing. Three say that the double comes before the last four cards; Z Level Labs only says after trump is set. On the half rule, Pagat doubles the loss and Z Level Labs adds one point, and neither says what happens in a doubled deal.

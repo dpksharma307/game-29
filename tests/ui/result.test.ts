@@ -7,6 +7,7 @@ const finished = (changes: Partial<FinishedView>): FinishedView => ({
   name: 'finished',
   bidder: 'east',
   bid: 20,
+  stakes: 1,
   target: 20,
   trump: '♠',
   trumpRevealed: true,

@@ -6,7 +6,7 @@ The Indian partnership trick-taking card game, to play with friends online or wi
 
 - Play with friends by sharing a link. Bots fill the empty seats, and take over from whoever loses the connection.
 - Hidden trump, Joker, the K and Q pair, and the score shown with red and black sixes.
-- House rules for the minimum bid, the direction of play and the last-trick point.
+- House rules for the minimum bid, the direction of play, the last-trick point and doubling.
 - Fair shuffles. The computer players see only their own cards.
 - No ads, accounts or tracking. A match against the computer is saved on your own device. An online table is kept on a server and deleted 24 hours after its last move.
 
