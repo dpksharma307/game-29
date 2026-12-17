@@ -49,7 +49,11 @@ const choices = (page: Page) =>
  */
 export async function playTogether(friends: readonly Friend[], stop: () => Promise<boolean>) {
   for (let rounds = 0; rounds < 20_000; rounds++) {
-    if (await stop()) return;
+    if (await stop()) {
+      // A button stays until the server has answered, so see whether this moment lasts.
+      await friends[0]?.page.waitForTimeout(250);
+      if (await stop()) return;
+    }
     let hasPlayed = false;
     for (const { page } of friends) {
       const first = choices(page).first();
