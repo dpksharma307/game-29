@@ -2,6 +2,11 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 22: Points and colours
+
+- The player who gets the first four cards always has at least one card worth points (rule `DEAL-6`). A shuffle without one is never dealt.
+- The cards in a hand alternate black and red suits where they can: ♠ ♥ ♣ ♦.
+
 ## Phase 21: Host controls
 
 - The host of an online table can end a match for everyone. All players are then back in the waiting room with the same link.

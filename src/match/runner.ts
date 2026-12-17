@@ -1,6 +1,6 @@
 import type { Bot } from '../bots/bot';
 import type { Action, GameEvent, Refusal } from '../engine/actions';
-import { DECK, type Card } from '../engine/cards';
+import type { Card } from '../engine/cards';
 import { applyAction, legalActions, newMatch, startDeal } from '../engine/match';
 import { SEATS, type Seat } from '../engine/seats';
 import type { Settings } from '../engine/settings';
@@ -8,7 +8,7 @@ import type { MatchState, Trick } from '../engine/state';
 import { viewFor, type SeatView } from '../engine/view';
 import type { MatchRecord, RecordedStep } from './record';
 import type { RandomSource } from './random';
-import { chooseFirstDealer, shuffle } from './shuffle';
+import { chooseFirstDealer, dealDeck } from './shuffle';
 
 interface RunnerOptions {
   settings: Settings;
@@ -97,7 +97,7 @@ export class MatchRunner {
   }
 
   startDeal(): void {
-    this.#deal(shuffle(DECK, this.#options.random));
+    this.#deal(dealDeck(this.#options.random));
   }
 
   #deal(deck: readonly Card[]): void {

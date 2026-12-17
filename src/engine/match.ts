@@ -1,6 +1,6 @@
 import type { Action, GameEvent, Refusal } from './actions';
 import { legalAuctionActions, openAuction, pass, placeBid } from './auction';
-import { DECK, TRUMPS, type Card, type Trump } from './cards';
+import { DECK, pointsOf, TRUMPS, type Card, type Trump } from './cards';
 import { decline, legalDoublingActions, openDoubling, raise } from './doubling';
 import { pairHolder, targetAfterPair } from './pair';
 import { askForTrump, legalPlayActions, playCard } from './play';
@@ -37,6 +37,11 @@ export function startDeal(state: MatchState, deck: readonly Card[]): MatchState 
     settings.direction,
   );
   return { ...state, dealer, deal: { ...cards, stage: openAuction(dealer, settings) } };
+}
+
+/** DEAL-6: whether the player who gets the first four cards of this deck has any points. */
+export function isDealable(deck: readonly Card[]): boolean {
+  return deck.slice(0, PACKET).some((card) => pointsOf(card) > 0);
 }
 
 /** DEAL-2 */

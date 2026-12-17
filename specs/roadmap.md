@@ -31,6 +31,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 19. Voice trial | Friends can talk at an online table, on the preview only | [x] |
 | 20. Voice | Talking at online tables in the published game | [x] |
 | 21. Host controls | The host can end a match, remove a player and change the rules | [x] |
+| 22. Points and colours | The first player always holds points, and hands alternate black and red | [ ] |
 
 ## Phases
 
@@ -234,6 +235,15 @@ See `specs/features/20-voice/`.
 See `specs/features/21-host-controls/`.
 
 **Accept when:** friends have ended a match, changed who plays, and started again with the same link.
+
+### 22. Points and colours
+
+- The player who gets the first four cards always has a card worth points (`DEAL-6`).
+- A hand alternates black and red suits where it can.
+
+See `specs/features/22-points-and-colours/`.
+
+**Accept when:** the user has played a few deals and finds the hand easier to read.
 
 ## Later
 
