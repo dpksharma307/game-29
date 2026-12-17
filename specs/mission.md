@@ -15,7 +15,7 @@ Build a digital version of 29, the Indian partnership trick-taking card game, th
 
 1. **Solo players** who want a game when three others are not available. The first release is for them.
 2. **New players** who need legal moves and scoring explained as they play.
-3. **Friends and family** who want to play together with their own house rules. Online tables come in a later release.
+3. **Friends and family** who want to play together with their own house rules. Online tables for them are the second release.
 
 ## The game in brief
 
@@ -71,9 +71,20 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 - Table settings for minimum bid, direction and last-trick point. **(proposed)**
 - Clear display of the bid, adjusted target, points taken, trump status and match score. **(proposed)**
 
+### Second release: online with friends
+
+Decided 2026-12-16. Players choose between playing with the computer, as now, and playing online.
+
+- Private tables for friends, joined with a shared link. Bots fill the empty seats.
+- No accounts. Players only enter a name.
+- A player who loses the connection keeps their seat. After 60 seconds a bot plays for them until they return.
+- Each turn has a limit of 30 seconds. Then a bot plays that one turn.
+- The host chooses the match length: first to 3 or to 6.
+- Players can send a few ready-made messages. There is no free chat.
+
 ### Later
 
-- Private online tables for friends, with reconnection.
+- Online play with strangers, and whatever it needs, such as accounts or rankings.
 - Double, redouble, single hand and seventh card.
 - Other regional rule sets, such as Lucknow, West Bengal and Bangladesh.
 - Guided tutorial and Hindi or other Indian language support.

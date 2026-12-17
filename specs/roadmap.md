@@ -22,6 +22,11 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [x] |
 | 11. Release | The finished game at a web address or on your own machine | [x] |
 | 12. Trump reveal | A coin flip that reveals trump | [x] |
+| 13. Any seat | Play from any seat, not only South | [ ] |
+| 14. Table server | A server that runs a table and hides every hand | [ ] |
+| 15. Friends' tables | **Online play:** share a link and play together | [ ] |
+| 16. Staying connected | Rejoining, time limits and bots that take over | [ ] |
+| 17. Online release | Tested with friends and family, and published | [ ] |
 
 ## Phases
 
@@ -143,6 +148,45 @@ Added 2026-12-16, after the release.
 
 **Accept when:** everyone sees the reveal before play goes on, and nothing on the screen gives it away first.
 
+### 13. Any seat
+
+The first step towards online tables. See `specs/features/13-any-seat/`.
+
+**Accept when:** a match can be played from each of the four seats, and a match against the computer is the same as before.
+
+### 14. Table server
+
+**Decide first:** how to hide that someone is thinking about a pair. If the game waits for their answer, the others can guess that they hold the K and Q (PAIR-7).
+
+- Run a table on Cloudflare: shuffling, bots, and one view for each player.
+- Measure a whole match against the limits of the free plan.
+
+**Accept when:** four test players finish a match through the server, and none of them is ever sent a card or a trump they may not know.
+
+### 15. Friends' tables
+
+**Decide first:** how "first to 3" changes MATCH-2, MATCH-3, SCORE-6 and the sixes.
+
+- Choose between the computer and friends on the start screen.
+- Create a table, share its link, enter a name, choose a seat and start. Bots fill the empty seats.
+- Let the host choose the house rules and the match length. Add ready-made messages.
+
+**Accept when:** four people on four devices finish a match, starting from one shared link.
+
+### 16. Staying connected
+
+- Hold a lost seat for 60 seconds, then let a bot play until the player returns.
+- Limit each turn to 30 seconds.
+
+**Accept when:** a player can close the page, switch between Wi-Fi and mobile data, and come back to the same seat in the same match.
+
+### 17. Online release
+
+- Say in the game what the server stores, and for how long.
+- Play with friends and family, and fix what they run into.
+
+**Accept when:** a group who know 29 finish a match online without asking for help.
+
 ## Later
 
 In no fixed order. Each needs its own rules or decision before it gets a phase.
@@ -151,4 +195,4 @@ In no fixed order. Each needs its own rules or decision before it gets a phase.
 - Lucknow, West Bengal and Bangladesh rule sets
 - Guided tutorial, and Hindi or other Indian languages
 - Offline install, and app store packaging
-- Private online tables, which need a server
+- Online play with strangers, accounts and rankings

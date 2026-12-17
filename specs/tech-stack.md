@@ -180,7 +180,23 @@ Type checks, lint, engine tests and a short simulation run on every change. The 
 
 - Installing the game to a home screen and playing offline.
 - Packaging the web app for app stores.
-- A server for online tables, reusing the engine.
+
+## Online tables
+
+Planned for phases 14 to 17, and not built yet. **Decided 2026-12-16:** Cloudflare Durable Objects, in a free account that the user creates. The website stays on GitHub Pages.
+
+- Each table is one small server object that holds the full state, shuffles, runs the bots and sends each player only their own view.
+- It reuses `src/engine`, `src/bots` and the match runner.
+- Matches against the computer keep running on the device, without a server.
+
+| Not chosen | Reason |
+|---|---|
+| Colyseus | Needs a server that we run ourselves |
+| Supabase | Suited to accounts and data. Free projects pause after a quiet week |
+| boardgame.io | No longer actively developed, and we have an engine |
+| Phone to phone | One player's device would hold everyone's cards |
+
+**To check in phase 14, before building on it:** whether the free plan's limits on requests and stored rows are enough, by measuring a whole match.
 
 ## Open questions
 
