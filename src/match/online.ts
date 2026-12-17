@@ -1,0 +1,291 @@
+import type { Action, Refusal } from '../engine/actions';
+import type { Seat } from '../engine/seats';
+import type { Snapshot } from './live';
+import {
+  CLOSE,
+  isTableId,
+  PING,
+  PONG,
+  PROTOCOL,
+  type ClientMessage,
+  type Phrase,
+  type RoomView,
+  type SeatProblem,
+  type ServerMessage,
+  type TableRequest,
+} from './protocol';
+import { objectFrom } from './record';
+
+/** How often an open connection is tested, and how long an answer may take, in milliseconds. */
+export const PING_EVERY = 15_000;
+export const PONG_WITHIN = 5000;
+/** How long to wait before connecting again: first this long, then twice as long each time. */
+export const FIRST_RETRY = 500;
+export const LAST_RETRY = 10_000;
+/** How long a ready-made message is shown. */
+export const PHRASE_SHOWN = 4000;
+
+/** Why a table cannot be used. */
+export type Trouble = Exclude<keyof typeof CLOSE, 'tooMany'> | 'unreachable';
+
+/** A ready-made message that is being shown. */
+export interface Said {
+  readonly id: number;
+  readonly seat: Seat;
+  readonly phrase: Phrase;
+}
+
+/** What a visitor of an online table knows about it. */
+export interface OnlineState {
+  /** "over" means that there will be no other attempt to connect. */
+  readonly connection: 'connecting' | 'open' | 'lost' | 'over';
+  /** Why it was lost, as far as that is known. */
+  readonly trouble: Trouble | null;
+  readonly room: RoomView | null;
+  readonly snapshot: Snapshot | null;
+  readonly ready: readonly Seat[];
+  /** Why the last action was not allowed, or why there was no seat. */
+  readonly refusal: Refusal | null;
+  readonly problem: SeatProblem | null;
+  readonly said: readonly Said[];
+}
+
+/** The part of a browser's WebSocket that is needed. */
+export type Socket = Pick<WebSocket, 'send' | 'close'> & {
+  onopen: (() => void) | null;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  onclose: ((event: { code: number }) => void) | null;
+};
+
+interface OnlineOptions {
+  /** Where the server is, such as `https://tables.example`. */
+  server: string;
+  table: string;
+  /** This person's secret at the table. */
+  key: string;
+  openSocket?: (url: string, protocols: string[]) => Socket;
+}
+
+const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
+
+/**
+ * A visitor's side of an online table. It keeps the connection, opens it again
+ * when it is lost, and remembers the last thing it was told. The server decides
+ * everything else.
+ */
+export class OnlineSession {
+  readonly #options: OnlineOptions;
+  readonly #listeners = new Set<() => void>();
+  #state: OnlineState = {
+    connection: 'connecting',
+    trouble: null,
+    room: null,
+    snapshot: null,
+    ready: [],
+    refusal: null,
+    problem: null,
+    said: [],
+  };
+  #socket: Socket | null = null;
+  #failures = 0;
+  #spoken = 0;
+  /** Either the next attempt to connect, or the next test of the connection. */
+  #timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(options: OnlineOptions) {
+    this.#options = options;
+  }
+
+  subscribe = (listener: () => void) => {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  };
+
+  getState = () => this.#state;
+
+  /** Connects, and stays connected until `stop`. */
+  start(): void {
+    if (this.#socket || this.#state.connection === 'over') return;
+    this.#connect();
+  }
+
+  stop(): void {
+    this.#drop()?.close();
+  }
+
+  /**
+   * Looks after the connection now, instead of at the next moment planned. For
+   * when the page is seen again or the device is back online.
+   */
+  check = () => {
+    if (this.#state.connection === 'lost') this.#connect();
+    else if (this.#state.connection === 'open') this.#ping();
+  };
+
+  sit(name: string, seat: Seat): void {
+    this.#set({ problem: null });
+    this.#send({ type: 'sit', name, seat });
+  }
+
+  leave(): void {
+    this.#send({ type: 'leave' });
+  }
+
+  startMatch(): void {
+    this.#send({ type: 'start' });
+  }
+
+  /** Why the action is illegal comes later, with the state. */
+  act(action: Action): void {
+    this.#set({ refusal: null });
+    this.#send({ type: 'act', action });
+  }
+
+  ready(): void {
+    this.#send({ type: 'ready' });
+  }
+
+  say(phrase: Phrase): void {
+    this.#send({ type: 'say', phrase });
+  }
+
+  #connect(): void {
+    this.#drop()?.close();
+    const { server, table, key, openSocket = openWebSocket } = this.#options;
+    const url = `${server.replace(/^http/, 'ws')}/tables/${table}`;
+    const socket = openSocket(url, [PROTOCOL, key]);
+    this.#socket = socket;
+    socket.onopen = () => {
+      this.#plan(this.#ping, PING_EVERY);
+    };
+    socket.onmessage = ({ data }) => {
+      // Whatever arrives shows that the connection works.
+      this.#plan(this.#ping, PING_EVERY);
+      if (typeof data === 'string' && data !== PONG) this.#hear(JSON.parse(data) as ServerMessage);
+    };
+    socket.onclose = ({ code }) => {
+      this.#drop();
+      this.#lose(code);
+    };
+  }
+
+  /** Forgets the connection without waiting for its end, which can take minutes. */
+  #drop(): Socket | null {
+    clearTimeout(this.#timer);
+    const socket = this.#socket;
+    this.#socket = null;
+    if (socket) socket.onopen = socket.onmessage = socket.onclose = null;
+    return socket;
+  }
+
+  #lose(code?: number): void {
+    const trouble = troubleWith(code);
+    if (trouble && FINAL.includes(trouble)) {
+      this.#set({ connection: 'over', trouble });
+      return;
+    }
+    const delay = trouble === 'busy' ? LAST_RETRY : FIRST_RETRY * 2 ** this.#failures++;
+    this.#plan(() => {
+      this.#connect();
+    }, Math.min(delay, LAST_RETRY));
+    this.#set({ connection: 'lost', trouble });
+  }
+
+  #ping = () => {
+    this.#socket?.send(PING);
+    this.#plan(() => {
+      this.#drop()?.close();
+      this.#lose();
+    }, PONG_WITHIN);
+  };
+
+  #plan(run: () => void, delay: number): void {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(run, delay);
+  }
+
+  #hear(message: ServerMessage): void {
+    switch (message.type) {
+      case 'room':
+        // The first answer. Opening alone does not yet mean that we are let in.
+        this.#failures = 0;
+        this.#set({ connection: 'open', trouble: null, room: message.room });
+        break;
+      case 'state':
+        this.#set({ snapshot: message.snapshot, ready: message.ready, refusal: null });
+        break;
+      case 'refused':
+        this.#set({ refusal: message.refusal });
+        break;
+      case 'not-seated':
+        this.#set({ problem: message.problem });
+        break;
+      case 'said':
+        this.#show({ id: ++this.#spoken, seat: message.seat, phrase: message.phrase });
+    }
+  }
+
+  #show(said: Said): void {
+    // A new message takes the place of an older one of the same player.
+    const others = this.#state.said.filter(({ seat }) => seat !== said.seat);
+    this.#set({ said: [...others, said] });
+    setTimeout(() => {
+      this.#set({ said: this.#state.said.filter((other) => other !== said) });
+    }, PHRASE_SHOWN);
+  }
+
+  /** A message that cannot be sent is lost, and the screen says that the connection is. */
+  #send(message: ClientMessage): void {
+    if (this.#state.connection === 'open') this.#socket?.send(JSON.stringify(message));
+  }
+
+  #set(changes: Partial<OnlineState>): void {
+    this.#state = { ...this.#state, ...changes };
+    for (const listener of this.#listeners) listener();
+  }
+}
+
+/** The browser's socket has exactly these three handlers, with more precise types. */
+const openWebSocket = (url: string, protocols: string[]): Socket =>
+  new WebSocket(url, protocols) as Socket;
+
+function troubleWith(code: number | undefined): Trouble | null {
+  switch (code) {
+    case CLOSE.replaced:
+      return 'replaced';
+    case CLOSE.gone:
+      return 'gone';
+    case CLOSE.started:
+      return 'started';
+    case CLOSE.busy:
+      return 'busy';
+    case CLOSE.limit:
+      return 'limit';
+    case CLOSE.tooMany:
+      return null;
+    default:
+      return 'unreachable';
+  }
+}
+
+/** Creates a table and returns its ID, or why that did not work. */
+export async function createTable(
+  server: string,
+  request: TableRequest,
+): Promise<{ table: string } | { trouble: Trouble }> {
+  let response: Response;
+  try {
+    // Text, because the browser would ask for permission before sending JSON.
+    response = await fetch(`${server}/tables`, { method: 'POST', body: JSON.stringify(request) });
+    if (response.status === 201) {
+      const { table } = objectFrom(await response.json());
+      if (isTableId(table)) return { table };
+    }
+  } catch {
+    return { trouble: 'unreachable' };
+  }
+  if (response.status === 429) return { trouble: 'busy' };
+  return { trouble: response.status === 503 ? 'limit' : 'unreachable' };
+}
