@@ -27,7 +27,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 15. Friends' tables | **Online play:** share a link and play together | [x] |
 | 16. Staying connected | Rejoining, time limits and bots that take over | [x] |
 | 17. Online release | Tested with friends and family, and published | [x] |
-| 18. Double and redouble | A house rule that raises the stakes of a deal | [ ] |
+| 18. Double and redouble | A house rule that raises the stakes of a deal | [x] |
 
 ## Phases
 
