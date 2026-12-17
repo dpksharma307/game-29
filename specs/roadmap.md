@@ -178,6 +178,8 @@ The first step towards online tables. See `specs/features/13-any-seat/`.
 - Hold a lost seat for 60 seconds, then let a bot play until the player returns.
 - Limit each turn to 30 seconds.
 
+See `specs/features/16-staying-connected/`.
+
 **Accept when:** a player can close the page, switch between Wi-Fi and mobile data, and come back to the same seat in the same match.
 
 ### 17. Online release
