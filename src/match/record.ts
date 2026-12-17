@@ -46,7 +46,7 @@ export function recordFromText(text: string): MatchRecord {
 
 export function settingsFrom(value: unknown): Settings {
   const { minimumBid, direction, lastTrickPoint } = objectFrom(value);
-  if (minimumBid !== 15 && minimumBid !== 16) throw new Error('Unknown minimum bid.');
+  if (minimumBid !== 16 && minimumBid !== 17) throw new Error('Unknown minimum bid.');
   if (direction !== 'clockwise' && direction !== 'counter-clockwise') {
     throw new Error('Unknown direction.');
   }

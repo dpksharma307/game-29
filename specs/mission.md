@@ -36,7 +36,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 
 | Rule | What the sources say | Default |
 |---|---|---|
-| Minimum bid | 15 or 16 | 16 |
+| Minimum bid | 15 or 16 | 16, or 17 as a setting |
 | Maximum bid | 28, or 29 with the last-trick point | 28 |
 | First three players pass | Dealer must bid the minimum; a Bangladesh version cancels the deal | Dealer must bid 16 |
 | Direction | Clockwise or counter-clockwise | Counter-clockwise |
@@ -44,7 +44,7 @@ The defaults below were confirmed on 2026-12-16. [rules.md](rules.md) states the
 | Revealing trump | Compulsory when a player cannot follow suit, or only if that player asks | Only if asked |
 | After asking for trump | Must play a trump if able, or free choice | Must play a trump |
 | When a pair can be declared | After trump is revealed and the team wins a trick, with neither card played | Same |
-| Lowest target after a pair | 15 or 16 | 16 |
+| Lowest target after a pair | 15 or 16 | The minimum bid: 16 or 17 |
 | Trump never revealed | Deal cancelled | Same |
 | Double and redouble | Hand worth 2, then 4 | Optional, off |
 | Single hand | One player tries to win all eight tricks alone with no trump, usually for 3 points either way | Optional, off |

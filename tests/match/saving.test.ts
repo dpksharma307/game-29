@@ -134,6 +134,7 @@ test.each<[string, (draft: Draft) => unknown]>([
   ['another version', (draft) => ({ ...draft, version: 2 })],
   ['no settings', (draft) => ({ ...draft, settings: undefined })],
   ['unknown settings', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 3 } })],
+  ['the old minimum of 15', (draft) => ({ ...draft, settings: { ...DEFAULT_SETTINGS, minimumBid: 15 } })],
   ['an unknown dealer', (draft) => ({ ...draft, firstDealer: 'up' })],
   ['no steps', (draft) => ({ ...draft, steps: undefined })],
   ['a repeated card', (draft) => {
@@ -218,7 +219,7 @@ test('SET-1, SET-2, SET-3: the settings used last are remembered, and damaged on
   const { texts, saves } = memoryStore();
   expect(saves.working).toBe(true);
   expect(saves.loadSettings()).toEqual(DEFAULT_SETTINGS);
-  const own: Settings = { minimumBid: 15, direction: 'clockwise', lastTrickPoint: true };
+  const own: Settings = { minimumBid: 17, direction: 'clockwise', lastTrickPoint: true };
   saves.saveSettings(own);
   expect(saves.loadSettings()).toEqual(own);
   expect(new GameSession({ settings: own }).getSnapshot().view.settings).toEqual(own);

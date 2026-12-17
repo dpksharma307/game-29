@@ -89,13 +89,13 @@ test('PAIR-3: declining is allowed, and the offer returns after a later trick', 
   expect(playingOf(move(later, 'east declare')).target).toBe(16);
 });
 
-test.each<[string, 15 | 16, number, Seat, Seat, number]>([
+test.each<[string, 16 | 17, number, Seat, Seat, number]>([
   ['EX-7', 16, 21, 'east', 'east', 17],
   ['EX-8', 16, 18, 'east', 'east', 16],
   ['EX-9', 16, 16, 'east', 'east', 16],
   ['EX-10', 16, 20, 'south', 'east', 24],
   ['EX-11', 16, 26, 'south', 'east', 28],
-  ['EX-12', 15, 18, 'east', 'east', 15],
+  ['EX-12', 17, 20, 'east', 'east', 17],
   ['PAIR-4: declared by the bidder’s partner', 16, 24, 'west', 'east', 20],
   ['PAIR-5: declared against the bidder’s partner', 16, 20, 'north', 'east', 24],
 ])('%s: minimum %i, bid %i by %s, pair by %s, target %i', (_, minimumBid, bid, bidder, holder, target) => {

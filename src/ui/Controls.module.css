@@ -29,7 +29,7 @@
   width: 100%;
 }
 
-/* From 15 to 29, there are two more. */
+/* With the last-trick point there is also a 29, which would start a third row. */
 .bids[data-many='true'] {
   grid-template-columns: repeat(8, minmax(0, 3.5rem));
   gap: 0.25rem;

@@ -2,6 +2,11 @@
 
 Newest first. One section per roadmap phase.
 
+## Rule change: minimum bid
+
+- The minimum bid is now 16 or 17, instead of 15 or 16. The dealer's forced bid and the lowest target after a pair follow it.
+- A match saved with a minimum of 15 cannot go on. The game says that it could not be read.
+
 ## Phase 11: Release
 
 - The game is public at https://dpksharma307.github.io/game-29/.

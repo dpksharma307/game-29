@@ -22,7 +22,7 @@ Settings are chosen before a match and fixed until it ends.
 
 | ID | Setting | Values | Default |
 |---|---|---|---|
-| SET-1 | Minimum bid | 15, 16 | 16 |
+| SET-1 | Minimum bid | 16, 17 | 16 |
 | SET-2 | Direction | counter-clockwise, clockwise | counter-clockwise |
 | SET-3 | Last-trick point | off, on | off |
 
@@ -172,7 +172,7 @@ In EX-4, East's J♠ has no power because it was played before North asked. In E
 | EX-9 | 16 | 16 | bidding team | 16 |
 | EX-10 | 16 | 20 | defenders | 24 |
 | EX-11 | 16 | 26 | defenders | 28 |
-| EX-12 | 15 | 18 | bidding team | 15 |
+| EX-12 | 17 | 20 | bidding team | 17 |
 
 ### Losing 1 or 2 game points
 
@@ -237,6 +237,7 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 | Rule | Decision | Alternative not used |
 |---|---|---|
 | TRICK-1 | A trump discarded before the request in the same trick has no power | It counts once trump is revealed |
+| SET-1 | The minimum bid is 16 or 17 | 15 or 16, as in some sources |
 | BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
 | DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
 | DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |

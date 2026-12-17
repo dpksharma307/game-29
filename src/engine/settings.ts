@@ -2,7 +2,7 @@ import type { Direction } from './seats';
 
 export interface Settings {
   /** SET-1 */
-  readonly minimumBid: 15 | 16;
+  readonly minimumBid: 16 | 17;
   /** SET-2 */
   readonly direction: Direction;
   /** SET-3 */

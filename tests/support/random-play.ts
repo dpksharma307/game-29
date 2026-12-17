@@ -6,7 +6,7 @@ import type { Settings } from '../../src/engine/settings';
 import type { MatchState } from '../../src/engine/state';
 import { randomBelow, type RandomSource } from '../../src/match/random';
 
-export const ALL_SETTINGS: readonly Settings[] = ([15, 16] as const).flatMap((minimumBid) =>
+export const ALL_SETTINGS: readonly Settings[] = ([16, 17] as const).flatMap((minimumBid) =>
   (['counter-clockwise', 'clockwise'] as const).flatMap((direction) =>
     [false, true].map((lastTrickPoint) => ({ minimumBid, direction, lastTrickPoint })),
   ),

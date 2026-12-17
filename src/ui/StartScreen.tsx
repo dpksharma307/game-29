@@ -44,7 +44,7 @@ export function StartScreen({ lastUsed, damaged, saving, onStart }: StartScreenP
           help="The lowest bid in an auction, and the lowest target after a pair."
           options={[
             { value: 16, label: '16' },
-            { value: 15, label: '15' },
+            { value: 17, label: '17' },
           ]}
           chosen={settings.minimumBid}
           onChoose={(minimumBid) => {

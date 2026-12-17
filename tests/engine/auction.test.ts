@@ -46,7 +46,7 @@ test.each<[Seat, Direction, Seat[]]>([
 
 test('BID-2: every bid from the minimum to the maximum is offered, and a pass', () => {
   expect(bids(opened())).toEqual(range(16, 28));
-  expect(bids(opened({ minimumBid: 15 }))).toEqual(range(15, 28));
+  expect(bids(opened({ minimumBid: 17 }))).toEqual(range(17, 28));
   expect(bids(opened({ lastTrickPoint: true }))).toEqual(range(16, 29));
   expect(legalActions(opened(), 'east')).toContainEqual({ type: 'pass' });
 });
@@ -74,7 +74,7 @@ test('BID-4: a player may outbid their own partner', () => {
   });
 });
 
-test.each([15, 16] as const)(
+test.each([16, 17] as const)(
   'BID-5: after three opening passes the dealer is bidder at the minimum of %i',
   (minimumBid) => {
     const beforeLast = call(opened({ minimumBid }), 'east pass', 'north pass');

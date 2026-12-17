@@ -82,14 +82,14 @@ test('without storage the game says so and still plays', async ({ page }) => {
 
 test('the settings are used, shown and remembered, and the match can be left', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('radio', { name: '15' }).check();
+  await page.getByRole('radio', { name: '17' }).check();
   await page.getByRole('radio', { name: 'Clockwise', exact: true }).check();
   await page.getByRole('radio', { name: 'On', exact: true }).check();
   expect(await overflow(page)).toEqual([0, 0]);
   await button(page, 'Start match').click();
   await button(page, 'Rules').click();
   const dialog = page.getByRole('dialog', { name: 'Rules' });
-  for (const text of ['Minimum bid: 15', 'Direction: clockwise', 'Last-trick point: on', '29 points']) {
+  for (const text of ['Minimum bid: 17', 'Direction: clockwise', 'Last-trick point: on', '29 points']) {
     await expect(dialog).toContainText(text);
   }
 
@@ -97,7 +97,7 @@ test('the settings are used, shown and remembered, and the match can be left', a
   await dialog.getByRole('button', { name: 'No, stay' }).click();
   await dialog.getByRole('button', { name: 'Leave this match' }).click();
   await dialog.getByRole('button', { name: 'Yes, leave' }).click();
-  for (const name of ['15', 'Clockwise', 'On']) {
+  for (const name of ['17', 'Clockwise', 'On']) {
     await expect(page.getByRole('radio', { name, exact: true })).toBeChecked();
   }
   // The match is gone, so a reload does not bring it back.
@@ -142,11 +142,11 @@ test('nobody plays while a panel is open', async ({ page }) => {
   await expect(usable(page).first()).toBeVisible();
 });
 
-/** A save in which South may choose between every bid from 15 to 29. */
+/** A save in which South may choose between every bid from 16 to 29. */
 function savedWideAuction(): string {
   for (let seed = 1; seed < 1000; seed++) {
     const runner = new MatchRunner({
-      settings: { minimumBid: 15, direction: 'counter-clockwise', lastTrickPoint: true },
+      settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: true },
       random: seededSource(seed),
       bots: { east: strategicBot, north: strategicBot, west: strategicBot },
     });
@@ -160,9 +160,9 @@ test('with every point and the lowest bid, the auction still fits', async ({ pag
   await page.goto('/');
   await page.evaluate(`localStorage.setItem('29.match', ${JSON.stringify(savedWideAuction())})`);
   await page.reload();
-  await expect(button(page, 'Bid 15')).toBeVisible();
+  await expect(button(page, 'Bid 16')).toBeVisible();
   await expect(button(page, 'Bid 29')).toBeVisible();
-  await expect(button(page, /^Bid /)).toHaveCount(15);
+  await expect(button(page, /^Bid /)).toHaveCount(14);
   expect(await overflow(page)).toEqual([0, 0]);
 });
 
