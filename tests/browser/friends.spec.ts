@@ -343,6 +343,10 @@ test('ready-made messages appear at the seat, and can be hidden', async ({ brows
   await expect(asha.page.getByRole('button', { name: 'Sorry!' })).toHaveAttribute('aria-disabled', 'false', { timeout: 7000 });
   await asha.page.getByRole('button', { name: 'Sorry!' }).click();
   await expect(bubble(asha, 'Sorry!')).toBeVisible();
+  // Messages arrive in order, so once Ben sees his own, Asha's has arrived too.
+  await say(ben, 'Thank you!');
+  await expect(ben.page.getByRole('log', { name: 'Messages' })).toHaveText('You: Thank you!');
+  await expect(bubble(asha, 'Sorry!')).toBeVisible();
   await expect(bubble(ben, 'Sorry!')).toHaveCount(0);
   await ben.page.reload();
   await ben.page.getByRole('button', { name: 'Say' }).click();

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createTable, newFriend, playTogether } from './friends-support';
 import { collectErrors, openGame, playUntil } from './support';
 
 test('a deal can be played, saved and followed by another', async ({ page }) => {
@@ -20,4 +21,18 @@ test('a deal can be played, saved and followed by another', async ({ page }) => 
   await next.click();
   await expect(hand).toHaveCount(4);
   expect(errors).toEqual([]);
+});
+
+test('a table for friends can be created, played and reloaded', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const asha = await newFriend(browser, 'Asha');
+  await createTable(asha);
+  await asha.page.getByRole('button', { name: 'Start with 3 bots' }).click();
+  const ready = asha.page.getByRole('button', { name: 'Ready' });
+  await playTogether([asha], () => ready.isVisible());
+  await asha.page.reload();
+  await expect(asha.page.getByRole('listitem').filter({ hasText: 'Asha, South' })).toContainText('You');
+  // React starts every screen twice while developing, so the first connection is given up.
+  const other = asha.errors.filter((text) => !text.includes('closed before the connection is established'));
+  expect(other).toEqual([]);
 });
