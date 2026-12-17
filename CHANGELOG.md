@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 20: Voice
+
+- Friends at an online table can talk to each other. One press mutes, a sign shows who is speaking, and one person can be silenced on the own device.
+- When a phone stops the microphone, the table says so, and one press brings it back.
+- Joining and leaving the conversation is shown at the seat for a moment.
+
 ## Phase 19: Voice trial
 
 - On the preview only: friends at an online table can talk with each other. "Talk" shows who has joined and who is muted.

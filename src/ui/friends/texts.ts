@@ -60,6 +60,7 @@ export const voiceProblemText = (problem: VoiceProblem): string =>
     failed: 'The microphone could not be started. Perhaps another app is using it.',
     stopped:
       'Your device has stopped the microphone, for example because of a call or because it was locked.',
+    'switched-off': 'Talking is switched off at the moment. You can play on.',
     silent: 'Your browser does not play the sound of the others.',
   })[problem];
 

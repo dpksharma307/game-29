@@ -1,5 +1,6 @@
 import type { OnlineSession } from '../match/online';
-import type { Signal, Talker } from '../match/protocol';
+import type { Seat } from '../engine/seats';
+import type { RoomView, Signal, Talker } from '../match/protocol';
 
 /** Tells a browser how others can reach it. The sound itself does not pass through it. */
 const FINDER = 'stun:stun.cloudflare.com:3478';
@@ -8,6 +9,11 @@ export const GATHER_WITHIN = 2000;
 /** How long one attempt to connect two browsers may take, and how many there are. */
 export const CONNECT_WITHIN = 15_000;
 export const ATTEMPTS = 3;
+/** How often to look who is speaking, and how long the sign for it stays, in milliseconds. */
+const LOOK_EVERY = 150;
+const SIGN_STAYS = 600;
+/** Speech is louder than this, and a quiet room is not. The loudest sound is 1. */
+const LOUD = 0.02;
 
 /** Why someone cannot talk, or cannot hear. */
 export type VoiceProblem =
@@ -18,6 +24,8 @@ export type VoiceProblem =
   | 'failed'
   /** The device has taken the microphone away, for example for a call or when it was locked. */
   | 'stopped'
+  /** The server does not offer voice anymore. */
+  | 'switched-off'
   /** The browser refuses to play the others' sound. */
   | 'silent';
 
@@ -29,6 +37,10 @@ export interface VoiceState {
   readonly problem: VoiceProblem | null;
   /** How the connection to each other talker is, by their ID. */
   readonly links: ReadonlyMap<string, LinkStatus>;
+  /** Who is speaking now, as far as this device hears it. */
+  readonly speaking: ReadonlySet<Seat>;
+  /** The names of the people whom this device does not play. Nobody else knows. */
+  readonly silenced: ReadonlySet<string>;
 }
 
 /** The part of an online table that voice needs. */
@@ -47,9 +59,17 @@ interface Link {
   connection: RTCPeerConnection | null;
   attempts: number;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** When something loud was last heard from there. */
+  loudAt: number;
 }
 
-const OFF: VoiceState = { status: 'off', isMuted: false, problem: null, links: new Map() };
+const OFF = {
+  status: 'off',
+  isMuted: false,
+  problem: null,
+  links: new Map(),
+  speaking: new Set(),
+} as const satisfies Partial<VoiceState>;
 
 /**
  * Lets the people at a table talk with each other. Each pair of browsers is
@@ -61,12 +81,14 @@ export class VoiceSession {
   readonly #table: VoiceTable;
   readonly #listeners = new Set<() => void>();
   readonly #links = new Map<string, Link>();
-  #state = OFF;
+  #state: VoiceState = { ...OFF, silenced: new Set() };
   #stream: MediaStream | null = null;
   /** Counts the times someone joined or left, to notice a microphone that comes too late. */
   #turn = 0;
   #hasAsked = false;
   #ownId: string | null = null;
+  #ownLoudAt = 0;
+  #looking: ReturnType<typeof setInterval> | undefined;
   #unsubscribe: (() => void) | null = null;
 
   constructor(table: VoiceTable) {
@@ -134,6 +156,16 @@ export class VoiceSession {
     }
     this.#stream = stream;
     this.#set({ status: 'on' });
+    this.#looking = setInterval(() => void this.#look(), LOOK_EVERY);
+    this.#follow();
+  }
+
+  /** Turns the sound of one person off or on, on this device only. */
+  silence(name: string, isSilent: boolean): void {
+    const silenced = new Set(this.#state.silenced);
+    if (isSilent) silenced.add(name);
+    else silenced.delete(name);
+    this.#set({ silenced });
     this.#follow();
   }
 
@@ -153,6 +185,8 @@ export class VoiceSession {
     this.#turn++;
     if (this.#stream) release(this.#stream);
     this.#stream = null;
+    clearInterval(this.#looking);
+    this.#ownLoudAt = 0;
     this.#hasAsked = false;
     this.#closeAll();
     this.#set({ ...OFF, problem });
@@ -172,7 +206,7 @@ export class VoiceSession {
       return;
     }
     if (room.you === null || !room.talkers) {
-      this.#end(null);
+      this.#end(room.talkers ? null : 'switched-off');
       return;
     }
     const own = room.talkers.find(({ seat }) => seat === room.you);
@@ -193,6 +227,8 @@ export class VoiceSession {
     }
     for (const other of others) {
       if (!this.#links.has(other.id)) this.#open(other, own);
+      const link = this.#links.get(other.id);
+      if (link) link.audio.muted = this.#state.silenced.has(nameOf(other, room));
     }
     this.#show();
   };
@@ -210,6 +246,7 @@ export class VoiceSession {
       connection: null,
       attempts: 0,
       timer: undefined,
+      loudAt: 0,
     };
     this.#links.set(id, link);
     if (link.isCaller) this.#call(link);
@@ -319,6 +356,27 @@ export class VoiceSession {
     }
   }
 
+  /** Notices who is speaking from the sound itself, so that nobody has to be told. */
+  async #look(): Promise<void> {
+    const { room } = this.#table.getState();
+    const links = [...this.#links.values()].filter(({ status }) => status === 'connected');
+    const levels = await Promise.all(links.map(({ connection }) => loudnessOf(connection)));
+    if (!this.#stream || !room?.talkers) return;
+    for (const [index, { own, other }] of levels.entries()) {
+      const link = links[index];
+      if (link && other > LOUD) link.loudAt = Date.now();
+      // The own microphone can be measured once its sound goes to someone.
+      if (own > LOUD && !this.#state.isMuted) this.#ownLoudAt = Date.now();
+    }
+    const isRecent = (at: number) => Date.now() - at < SIGN_STAYS;
+    const speaking = room.talkers
+      .filter(({ id }) => isRecent(id === this.#ownId ? this.#ownLoudAt : (this.#links.get(id)?.loudAt ?? 0)))
+      .map(({ seat }) => seat);
+    const before = this.#state.speaking;
+    if (speaking.length === before.size && speaking.every((seat) => before.has(seat))) return;
+    this.#set({ speaking: new Set(speaking) });
+  }
+
   #closeAll(): void {
     for (const link of [...this.#links.values()]) this.#close(link);
     this.#ownId = null;
@@ -341,6 +399,24 @@ export class VoiceSession {
     this.#state = { ...this.#state, ...changes };
     for (const listener of this.#listeners) listener();
   }
+}
+
+const nameOf = ({ seat }: Talker, { members }: RoomView) =>
+  members.find((member) => member.seat === seat)?.name ?? '';
+
+/** How loud it is now on both ends of a connection, from 0 to 1. */
+async function loudnessOf(connection: RTCPeerConnection | null): Promise<{ own: number; other: number }> {
+  const levels = { own: 0, other: 0 };
+  try {
+    const report = await connection?.getStats();
+    report?.forEach(({ type, audioLevel = 0 }: { type: string; audioLevel?: number }) => {
+      if (type === 'media-source') levels.own = Math.max(levels.own, audioLevel);
+      if (type === 'inbound-rtp') levels.other = Math.max(levels.other, audioLevel);
+    });
+  } catch {
+    // It was closed meanwhile.
+  }
+  return levels;
 }
 
 /** A lost or odd message is made up for by the next attempt. */

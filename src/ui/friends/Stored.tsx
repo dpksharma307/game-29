@@ -2,7 +2,6 @@ import { KEPT_HOURS, KEPT_HOURS_UNSTARTED } from '../../match/protocol';
 import { MOST_KEYS } from '../../match/saves';
 import styles from './friends.module.css';
 import { Page } from './Page';
-import { HAS_VOICE } from './server';
 
 const hours = (count: number) => (count === 1 ? 'an hour' : `${String(count)} hours`);
 
@@ -26,11 +25,7 @@ export function Stored({ onBack }: { onBack: () => void }) {
           Cloudflare sees your internet address, as the host of every website does. It uses it to limit
           how many tables one address creates. The game does not store it.
         </p>
-        {HAS_VOICE && (
-          <p>
-            Talk is encrypted and never recorded. The others’ devices see your internet address.
-          </p>
-        )}
+        <p>Talk is encrypted and never recorded. The others’ devices see your internet address.</p>
         <h2>On this device</h2>
         <p>
           Your name, your choices and the keys to your last {MOST_KEYS} tables. Clearing the data of

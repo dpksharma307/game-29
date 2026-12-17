@@ -3,6 +3,7 @@ import type { Card, Suit, Trump } from '../engine/cards';
 import type { Seat, Team } from '../engine/seats';
 import type { Settings } from '../engine/settings';
 import type { FinishedView } from '../engine/view';
+import type { Said } from '../match/online';
 import type { Phrase } from '../match/protocol';
 import { membersOf, teamsFrom } from './seats';
 
@@ -206,3 +207,17 @@ const PHRASE_TEXTS: Readonly<Record<Phrase, string>> = {
 };
 
 export const phraseText = (phrase: Phrase) => PHRASE_TEXTS[phrase];
+
+/** What is shown at a seat for a moment. */
+export const saidText = ({ phrase }: Said): string => {
+  if (phrase === 'joined-talk') return 'Joined the talk';
+  return phrase === 'left-talk' ? 'Left the talk' : phraseText(phrase);
+};
+
+/** The same with the name, for where the seat cannot be seen. */
+export function saidInWords(said: Said, you: Viewer): string {
+  const name = seatName(said.seat, you);
+  if (said.phrase === 'joined-talk') return `${name} has joined the conversation.`;
+  if (said.phrase === 'left-talk') return `${name} has left the conversation.`;
+  return `${name}: ${phraseText(said.phrase)}`;
+}

@@ -12,6 +12,7 @@ import {
   type RoomView,
   type SeatProblem,
   type Signal,
+  type Talker,
   type ServerMessage,
   type TableRequest,
 } from './protocol';
@@ -29,11 +30,14 @@ export const PHRASE_SHOWN = 4000;
 /** Why a table cannot be used. */
 export type Trouble = Exclude<keyof typeof CLOSE, 'tooMany' | 'silent'> | 'unreachable';
 
+/** What is shown at a seat for a moment when someone starts or stops talking with the others. */
+export type TalkNote = 'joined-talk' | 'left-talk';
+
 /** A ready-made message that is being shown. */
 export interface Said {
   readonly id: number;
   readonly seat: Seat;
-  readonly phrase: Phrase;
+  readonly phrase: Phrase | TalkNote;
 }
 
 /** What a visitor of an online table knows about it. */
@@ -249,6 +253,7 @@ export class OnlineSession {
       case 'room':
         // The first answer. Opening alone does not yet mean that we are let in.
         this.#failures = 0;
+        this.#noteTalkers(message.room);
         this.#set({ connection: 'open', trouble: null, room: message.room });
         break;
       case 'state':
@@ -279,6 +284,20 @@ export class OnlineSession {
         break;
       case 'signal':
         this.onSignal?.(message.from, message.signal);
+    }
+  }
+
+  /** Shows who has joined or left the conversation, unless we have just come ourselves. */
+  #noteTalkers({ talkers = [], you }: RoomView): void {
+    if (this.#state.connection !== 'open') return;
+    const before = this.#state.room?.talkers ?? [];
+    const without = (some: readonly Talker[], others: readonly Talker[]) =>
+      some.filter(({ id, seat }) => seat !== you && !others.some((other) => other.id === id));
+    for (const { seat } of without(before, talkers)) {
+      this.#show({ id: ++this.#spoken, seat, phrase: 'left-talk' });
+    }
+    for (const { seat } of without(talkers, before)) {
+      this.#show({ id: ++this.#spoken, seat, phrase: 'joined-talk' });
     }
   }
 

@@ -70,4 +70,11 @@ Also decided on 2026-12-17:
 | 2 | Does a silenced person learn about it? | No. It would cause arguments, and it only changes the own device |
 | 3 | Can the host turn voice off for a table? | No. Nobody has to join, and everyone can mute, silence or leave |
 | 4 | Do people who have not joined see who is speaking? | No. Their device receives no sound to notice it from. They see who has joined |
-| 5 | Where is the mute button on a small phone? | Next to "Talk" in the lower left corner, if it fits there without covering anything. If not, the corner button itself mutes, and the panel opens from a second place. This is tried first and shown to the user |
+| 5 | Where is the mute button on a small phone? | The corner button itself mutes once someone has joined, and "Who is talking" in the panel "Say" opens the rest. A second button did not fit, because the table becomes lower when a result is shown |
+
+## Settled while building
+
+- **Loudness** is read from the statistics that browsers keep for each connection. A device therefore knows about its own microphone only once it is connected with someone.
+- **A silenced person** is not decoded at all, so there is no sign at their seat on that device either.
+- **The corner button** says both what is so and what pressing does: "Mic on, Mute", "Muted, Unmute", or "Mic stopped, Try again".
+- **Silence belongs to a name,** so it stays when the person comes back or changes seats.

@@ -10,7 +10,7 @@ const LIMITS: Record<string, { any: string[]; typesOnly: string[]; packages: str
   bots: { any: ['engine/cards'], typesOnly: ['engine'], packages: [] },
   match: { any: ['engine', 'bots'], typesOnly: [], packages: [] },
   server: { any: ['match', 'bots', 'engine'], typesOnly: [], packages: ['cloudflare:workers'] },
-  voice: { any: ['match'], typesOnly: [], packages: [] },
+  voice: { any: ['match'], typesOnly: ['engine'], packages: [] },
   ui: { any: ['match', 'voice'], typesOnly: ['engine'], packages: ['react', 'react-dom'] },
 };
 

@@ -1,13 +1,17 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { Seat, Team } from '../../engine/seats';
+import type { Said } from '../../match/online';
 import type { RoomView, SeatProblem } from '../../match/protocol';
+import type { VoiceSession } from '../../voice/voice';
+import { Speaking } from '../Speaking';
 import { membersOf } from '../seats';
-import { compassName } from '../text';
+import { compassName, saidInWords, type Names } from '../text';
 import styles from './friends.module.css';
 import { NameField } from './NameField';
 import { Page } from './Page';
 import { ShareLink } from './ShareLink';
 import { Stored } from './Stored';
+import { Talk } from './Talk';
 import { problemText, settingsText } from './texts';
 
 interface WaitingRoomProps {
@@ -19,16 +23,20 @@ interface WaitingRoomProps {
   onSit: (name: string, seat: Seat) => void;
   onStart: () => void;
   onLeave: () => void;
-  /** The panel for talking, if there is one. */
-  talk: ReactNode;
+  voice: VoiceSession;
+  /** Who has just joined or left the conversation. */
+  said: readonly Said[];
 }
 
 const TEAMS: readonly Team[] = ['south-north', 'east-west'];
 
 /** Who sits where, until the host starts the match. */
 export function WaitingRoom(props: WaitingRoomProps) {
-  const { room, isLost, problem, lastName, onSit, onStart, onLeave, talk } = props;
+  const { room, isLost, problem, lastName, onSit, onStart, onLeave, voice, said } = props;
   const { you, host, members, settings } = room;
+  const { status, speaking } = useSyncExternalStore(voice.subscribe, voice.getState);
+  const talkPanel = useRef<HTMLDialogElement>(null);
+  const names: Names = Object.fromEntries(members.map((member) => [member.seat, member.name]));
   const [name, setName] = useState(lastName);
   const [isReading, setIsReading] = useState(false);
   const own = members.find(({ seat }) => seat === you);
@@ -74,6 +82,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
                 const member = members.find((other) => other.seat === seat);
                 return (
                   <li key={seat} data-own={seat === you}>
+                    {speaking.has(seat) && <Speaking />}
                     <span>{compassName(seat)}</span>
                     {member ? (
                       <strong>
@@ -115,6 +124,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
           {away.length > 0 && ' Whoever stays away for 60 seconds is replaced by a bot until they return.'}
         </p>
       )}
+      {you && <p role="status">{said.map((one) => saidInWords(one, { seat: you, names })).join(' ')}</p>}
       {own && you === host && (
         <button type="button" onClick={onStart}>
           {bots > 0 ? `Start with ${String(bots)} ${bots === 1 ? 'bot' : 'bots'}` : 'Start match'}
@@ -124,7 +134,12 @@ export function WaitingRoom(props: WaitingRoomProps) {
         <button type="button" className={styles.quiet} onClick={onLeave}>
           Leave
         </button>
-        {talk}
+        <Talk voice={voice} room={room} corner="none" dialogRef={talkPanel} />
+        {status === 'on' && (
+          <button type="button" className={styles.quiet} onClick={() => talkPanel.current?.showModal()}>
+            Who is talking
+          </button>
+        )}
         <button
           type="button"
           className={styles.quiet}

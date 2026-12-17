@@ -16,9 +16,10 @@ import { Panel } from './Panel';
 import { Reveal } from './Reveal';
 import { Scoreboard } from './Scoreboard';
 import { FEW_SECONDS, useSecondsLeft } from './seconds';
+import { Speaking } from './Speaking';
 import { positionOf, seatsFrom, type Position } from './seats';
 import styles from './Table.module.css';
-import { askingText, eventText, phraseText, seatLabel, seatName, type Names, type Viewer } from './text';
+import { askingText, eventText, saidText, seatLabel, seatName, type Names, type Viewer } from './text';
 
 const ROLES: Readonly<Record<Position, string>> = {
   bottom: 'You',
@@ -52,6 +53,8 @@ export interface OnlineExtras {
   phrases: ReactNode;
   /** The panel for talking, if there is one. */
   talk: ReactNode;
+  /** Who is speaking now, as far as this device hears it. */
+  speaking: ReadonlySet<Seat>;
 }
 
 interface TableProps {
@@ -129,6 +132,7 @@ export function Table({
                 style={{ gridArea: position }}
                 aria-current={seat === toAct ? 'step' : undefined}
               >
+                {online?.speaking.has(seat) && <Speaking />}
                 <SeatLabel seat={seat} names={online?.names} />
                 {/* Online, names need the room, and the scoreboard shows the teams. */}
                 <span className={online && ROLES[position] === 'Opponent' ? styles.spoken : undefined}>
@@ -147,10 +151,10 @@ export function Table({
                 </span>
                 {online?.said
                   .filter((said) => said.seat === seat)
-                  .map(({ id, phrase }) => (
+                  .map((said) => (
                     // Read aloud by the announcer.
-                    <span key={id} className={styles.bubble} aria-hidden="true">
-                      {phraseText(phrase)}
+                    <span key={said.id} className={styles.bubble} aria-hidden="true">
+                      {saidText(said)}
                     </span>
                   ))}
               </li>

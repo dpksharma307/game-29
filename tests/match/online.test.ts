@@ -235,6 +235,29 @@ test('a ready-made message is shown for a few seconds', () => {
   expect(state().said).toEqual([]);
 });
 
+test('joining and leaving the conversation is noted once, for others only, and muting is not', () => {
+  const { newest, letIn, state, session } = open();
+  const talkers = (...some: [string, 'south' | 'east' | 'west', boolean?][]) => {
+    newest().hear({ type: 'room', room: { ...ROOM, talkers: some.map(([id, seat, muted = false]) => ({ id, seat, muted })) } });
+    return state().said.map(({ seat, phrase }) => [seat, phrase]);
+  };
+  newest().onopen?.();
+  // Whoever was talking when we came is no news.
+  expect(talkers(['a', 'south'])).toEqual([]);
+  expect(talkers(['a', 'south', true])).toEqual([]);
+  expect(talkers(['a', 'south'], ['b', 'east'])).toEqual([]);
+  expect(talkers(['a', 'south'], ['b', 'east'], ['c', 'west'])).toEqual([['west', 'joined-talk']]);
+  expect(talkers(['b', 'east'], ['c', 'west'])).toEqual([['west', 'joined-talk'], ['south', 'left-talk']]);
+  vi.advanceTimersByTime(PHRASE_SHOWN);
+  expect(talkers(['c', 'west', true])).toEqual([]);
+  // After the connection was lost, what changed meanwhile is no news either.
+  newest().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(FIRST_RETRY);
+  letIn();
+  expect(state().said).toEqual([]);
+  session.stop();
+});
+
 test('creating a table tells what went wrong', async () => {
   const request = { settings: DEFAULT_SETTINGS, name: 'Asha', key: newKey() };
   const table = newKey();

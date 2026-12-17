@@ -11,8 +11,7 @@ fi
 sh scripts/check-server.sh
 npm run check
 folder=reports/preview
-# Friends can talk only in the preview, until we know whether that is worth keeping.
-VITE_VOICE=on npm run build -- --mode release --outDir "$folder" --emptyOutDir
+npm run build -- --mode release --outDir "$folder" --emptyOutDir
 
 # Puts the built files into a copy of what is published now, without touching the current branch.
 git fetch --quiet origin gh-pages
