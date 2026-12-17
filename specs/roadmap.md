@@ -23,7 +23,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 11. Release | The finished game at a web address or on your own machine | [x] |
 | 12. Trump reveal | A coin flip that reveals trump | [x] |
 | 13. Any seat | Play from any seat, not only South | [x] |
-| 14. Table server | A server that runs a table and hides every hand | [ ] |
+| 14. Table server | A server that runs a table and hides every hand | [x] |
 | 15. Friends' tables | **Online play:** share a link and play together | [ ] |
 | 16. Staying connected | Rejoining, time limits and bots that take over | [ ] |
 | 17. Online release | Tested with friends and family, and published | [ ] |
