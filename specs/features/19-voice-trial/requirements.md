@@ -12,6 +12,8 @@ The published game does not change, and no rule of play does.
 
 **Does Cloudflare want a payment card for the relay?** The first 1,000 GB a month are free, then it costs $0.05 for each GB. The documentation I read does not say whether a card is needed, and it names no way to cap the use. So the first step is to look in the account, before any code.
 
+**Found on 2026-12-17:** a payment method is needed. "Get Started" for the relay opens a payment page, with $0 due now, 1,000 GB a month included and $0.05 for each further GB. Nothing was entered or activated. The choice between a card and another way is open.
+
 - If no card is needed, go on.
 - **If a card is needed, stop and ask.** With a card on file, misuse could cost money. The way out would be direct connections without a relay. They are free, but fail in some networks, and they show the players' internet addresses to each other.
 
