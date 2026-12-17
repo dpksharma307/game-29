@@ -210,7 +210,24 @@ The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a fre
 | boardgame.io | No longer actively developed, and we have an engine |
 | Phone to phone | One player's device would hold everyone's cards |
 
-**To check at the end of phase 14:** whether the free plan's limits on requests and stored rows are enough, by measuring a whole match.
+### What a match uses
+
+Measured on Cloudflare on 2026-12-17: three matches at normal speed and 14 at 100 times the speed, all between test players who answer at once.
+
+| | Measured | Free plan, per day | Room for |
+|---|---|---|---|
+| Rows written | 2,056 in 51 deals, so about 40 per deal | 100,000 | About 85 matches of 28 deals |
+| Time awake | 0.128 GB-seconds for each second, as documented | 13,000 GB-seconds | About 28 hours of play in total |
+| Messages to the server | About 45 per deal. 20 count as one request | 100,000 requests | Far more than that |
+| Computing for a move | 0.2 ms on average, 6 ms at most, in the third of the moves that was recorded | No limit was hit | |
+| Computing to wake a table | 7 to 32 ms after matches of 9 to 50 deals | No limit was hit | |
+
+- **Time awake decides how much can be played.** With 90 minutes for a match between people, which is a guess until phase 17, the free plan has room for about 18 matches a day.
+- A sleeping table answered within 0.3 seconds, also after 50 deals.
+- The limit of 10 ms for the free plan did not apply to tables. Waking took longer and was never refused. This fits the documentation of Durable Objects, which gives them 30 seconds.
+- Each player receives about 5 MB in a match of 28 deals.
+
+The server is at https://game-29-tables.game-29.workers.dev. `npx wrangler deploy` updates it.
 
 ## Open questions
 

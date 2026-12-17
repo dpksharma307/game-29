@@ -20,6 +20,10 @@ export interface OnlineResult {
   deals: number;
   messagesSent: number;
   seconds: number;
+  /** How often a connection was lost and opened again. */
+  reconnections: number;
+  /** Connects once more as the first person, and tells how many milliseconds the state took. */
+  rejoin: () => Promise<number>;
 }
 
 /** Creates a table and plays one whole match on it, with one connection for each person. */
@@ -36,22 +40,31 @@ export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
   const url = new URL(`/tables/${table}`, address);
   url.protocol = url.protocol.replace('http', 'ws');
 
-  const sockets: WebSocket[] = [];
+  const sockets = new Set<WebSocket>();
+  let isOver = false;
+  let reconnections = 0;
   let messagesSent = 0;
   let deals = 0;
   let wasAuction = false;
   try {
     const winner = await new Promise<Team>((resolve, reject) => {
-      for (const seat of people) {
+      const play = (seat: Seat) => {
         const socket = new WebSocket(url, ['game-29', keys[seat]]);
-        sockets.push(socket);
+        sockets.add(socket);
         const send = (message: object) => {
           messagesSent++;
           socket.send(JSON.stringify(message));
         };
         let isReady = false;
         socket.addEventListener('close', ({ code }) => {
-          reject(new Error(`${seat} was disconnected with ${String(code)}`));
+          sockets.delete(socket);
+          if (isOver) return;
+          // Our own codes mean that the server did not want to go on.
+          if (code >= 4000 || ++reconnections > 100) {
+            reject(new Error(`${seat} was disconnected with ${String(code)}`));
+          } else {
+            setTimeout(play, 1000, seat);
+          }
         });
         socket.addEventListener('message', ({ data }) => {
           const message = JSON.parse(data as string) as ServerMessage;
@@ -71,10 +84,26 @@ export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
             send({ type: 'ready' });
           }
         });
-      }
+      };
+      for (const seat of people) play(seat);
     });
-    return { table, winner, deals, messagesSent, seconds: (Date.now() - start) / 1000 };
+    const seconds = (Date.now() - start) / 1000;
+    const rejoin = () =>
+      new Promise<number>((resolve, reject) => {
+        const begin = Date.now();
+        const [first = 'south'] = people;
+        const socket = new WebSocket(url, ['game-29', keys[first]]);
+        socket.addEventListener('message', () => {
+          resolve(Date.now() - begin);
+          socket.close();
+        });
+        socket.addEventListener('error', () => {
+          reject(new Error('The table does not answer'));
+        });
+      });
+    return { table, winner, deals, messagesSent, seconds, reconnections, rejoin };
   } finally {
+    isOver = true;
     for (const socket of sockets) socket.close();
   }
 }

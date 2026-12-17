@@ -16,11 +16,15 @@ const { module } = await runnerImport<typeof import('../src/bots/strategic')>(
 
 const { ADDRESS = 'http://localhost:8787', PASSWORD = '', MATCHES = '1' } = process.env;
 
-for (let match = 1; match <= Number(MATCHES); match++) {
+/** Long enough for Cloudflare to take a quiet table out of memory. */
+const SLEEP = 180_000;
+
+/** Plays one match. The matches run side by side, each on a table of its own. */
+async function measure(match: number) {
   let moves = 0;
   let received = 0;
   let characters = 0;
-  const { table, winner, deals, messagesSent, seconds } = await playOnline({
+  const { table, winner, deals, messagesSent, seconds, reconnections, rejoin } = await playOnline({
     address: ADDRESS,
     password: PASSWORD,
     settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: false },
@@ -45,5 +49,12 @@ for (let match = 1; match <= Number(MATCHES); match++) {
     messagesToServer: messagesSent,
     messagesToPlayers: received,
     kilobytesToPlayers: Math.round(characters / 1000),
+    reconnections,
   });
+  const awake = await rejoin();
+  await new Promise((resolve) => setTimeout(resolve, SLEEP));
+  // The table has to play all its steps again to answer.
+  console.log({ match, table, rejoinAwake: awake, rejoinAsleep: await rejoin() });
 }
+
+await Promise.all(Array.from({ length: Number(MATCHES) }, (_, index) => measure(index + 1)));

@@ -66,6 +66,8 @@ Limits are from Cloudflare's documentation, read on 2026-12-17. The use per matc
 
 If a limit is reached, tables stop working until midnight UTC. Matches against the computer are not affected.
 
+**Settled by the measurement on 2026-12-17:** everything fits, and the 10 ms do not apply. See "What a match uses" in tech-stack.md. The question was:
+
 **Not clear from the documentation:** whether the free plan's limit of 10 ms of computing per request also applies to tables. Playing a long match again took about 4 ms on this computer. The measurement settles it.
 
 ## Out of scope

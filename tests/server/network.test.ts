@@ -46,6 +46,9 @@ test.each<[readonly Seat[]]>([[['west']], [['south', 'north']], [['south', 'east
       onMessage: (message) => received.push(message),
     });
     expect(result.winner).toMatch(/south-north|east-west/);
+    expect(result.reconnections).toBe(0);
+    // The result can still be seen by connecting again.
+    expect(await result.rejoin()).toBeGreaterThanOrEqual(0);
     expect(received.filter((message) => message.type === 'refused')).toEqual([]);
     const seats = received.flatMap((message) => (message.type === 'state' ? [message.snapshot.view.seat] : []));
     expect(new Set(seats)).toEqual(new Set(people));
