@@ -28,9 +28,9 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 16. Staying connected | Rejoining, time limits and bots that take over | [x] |
 | 17. Online release | Tested with friends and family, and published | [x] |
 | 18. Double and redouble | A house rule that raises the stakes of a deal | [x] |
-| 19. Voice trial | Friends can talk at an online table, on the preview only | [ ] |
-| 20. Voice | Talking at online tables in the published game | [ ] |
-| 21. Host controls | The host can end a match, remove a player and change the rules | [ ] |
+| 19. Voice trial | Friends can talk at an online table, on the preview only | [x] |
+| 20. Voice | Talking at online tables in the published game | [x] |
+| 21. Host controls | The host can end a match, remove a player and change the rules | [x] |
 
 ## Phases
 
