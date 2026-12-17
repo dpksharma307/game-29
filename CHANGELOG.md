@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 19: Voice trial
+
+- On the preview only: friends at an online table can talk with each other. "Talk" shows who has joined and who is muted.
+- The sound goes directly between the devices, encrypted, and is never recorded. The devices of those who talk see each other's internet address.
+- The published game does not contain it.
+
 ## Phase 18: Double and redouble
 
 - A new house rule, off by default, against the computer and online: the bidder's opponents can double a deal to 2 game points before the last four cards, and the bidding team can redouble it to 4.

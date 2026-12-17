@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Seat, Team } from '../../engine/seats';
 import type { RoomView, SeatProblem } from '../../match/protocol';
 import { membersOf } from '../seats';
@@ -19,13 +19,15 @@ interface WaitingRoomProps {
   onSit: (name: string, seat: Seat) => void;
   onStart: () => void;
   onLeave: () => void;
+  /** The panel for talking, if there is one. */
+  talk: ReactNode;
 }
 
 const TEAMS: readonly Team[] = ['south-north', 'east-west'];
 
 /** Who sits where, until the host starts the match. */
 export function WaitingRoom(props: WaitingRoomProps) {
-  const { room, isLost, problem, lastName, onSit, onStart, onLeave } = props;
+  const { room, isLost, problem, lastName, onSit, onStart, onLeave, talk } = props;
   const { you, host, members, settings } = room;
   const [name, setName] = useState(lastName);
   const [isReading, setIsReading] = useState(false);
@@ -122,6 +124,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
         <button type="button" className={styles.quiet} onClick={onLeave}>
           Leave
         </button>
+        {talk}
         <button
           type="button"
           className={styles.quiet}

@@ -11,6 +11,7 @@ import {
   type Phrase,
   type RoomView,
   type SeatProblem,
+  type Signal,
   type ServerMessage,
   type TableRequest,
 } from './protocol';
@@ -82,6 +83,8 @@ const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
 export class OnlineSession {
   readonly #options: OnlineOptions;
   readonly #listeners = new Set<() => void>();
+  /** Called with what another talker's browser sends to this one. */
+  onSignal: ((from: string, signal: Signal) => void) | null = null;
   #state: OnlineState = {
     connection: 'connecting',
     trouble: null,
@@ -164,6 +167,19 @@ export class OnlineSession {
 
   say(phrase: Phrase): void {
     this.#send({ type: 'say', phrase });
+  }
+
+  /** Joins the conversation, or tells the others about muting. */
+  talk(muted: boolean): void {
+    this.#send({ type: 'talk', muted });
+  }
+
+  stopTalking(): void {
+    this.#send({ type: 'stop-talking' });
+  }
+
+  signal(to: string, signal: Signal): void {
+    this.#send({ type: 'signal', to, signal });
   }
 
   #connect(): void {
@@ -260,6 +276,9 @@ export class OnlineSession {
         break;
       case 'said':
         this.#show({ id: ++this.#spoken, seat: message.seat, phrase: message.phrase });
+        break;
+      case 'signal':
+        this.onSignal?.(message.from, message.signal);
     }
   }
 

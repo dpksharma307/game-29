@@ -29,6 +29,8 @@ const MOST_VISITORS = 12;
 /** A connection that knows when its visitor was last heard from. */
 export interface VisitorConnection extends Connection {
   heardAt: () => number;
+  /** Set while they talk with the others. It has to outlast a sleeping table. */
+  talker: { readonly id: string; readonly muted: boolean } | null;
 }
 
 /** A person who has a seat. */
@@ -65,6 +67,8 @@ interface RoomOptions {
   speed?: number;
   /** Shortens the time limits for people. Only for tests. */
   clockSpeed?: number;
+  /** Whether people may talk with each other. */
+  voice?: boolean;
 }
 
 /**
@@ -158,13 +162,30 @@ export class Room {
         this.#table?.receive(member.seat, message);
         break;
       case 'leave':
+        visitor.connection.talker = null;
         this.#leave(member, connection);
+        this.#tellEveryone();
         break;
       case 'start':
         if (member === this.#host()) this.#start();
         break;
       case 'say':
         this.#say(member, message);
+        break;
+      case 'talk':
+        if (!this.#options.voice) break;
+        visitor.connection.talker = {
+          id: visitor.connection.talker?.id ?? crypto.randomUUID(),
+          muted: message.muted,
+        };
+        this.#tellEveryone();
+        break;
+      case 'stop-talking':
+        visitor.connection.talker = null;
+        this.#tellEveryone();
+        break;
+      case 'signal':
+        this.#passOn(visitor.connection, message);
     }
   }
 
@@ -221,6 +242,14 @@ export class Room {
     this.#spokeAt.set(keyHash, now);
     for (const { connection } of this.#visitors.values()) {
       send(connection, { type: 'said', seat, phrase });
+    }
+  }
+
+  /** Passes on what one talker's browser tells another's. It is neither read nor kept. */
+  #passOn({ talker }: VisitorConnection, { to, signal }: Extract<ClientMessage, { type: 'signal' }>): void {
+    if (!talker || talker.id === to) return;
+    for (const { connection } of this.#visitors.values()) {
+      if (connection.talker?.id === to) send(connection, { type: 'signal', from: talker.id, signal });
     }
   }
 
@@ -297,6 +326,12 @@ export class Room {
       })),
       settings: this.#options.settings,
       started: this.#table !== null,
+      ...(this.#options.voice && {
+        talkers: this.#members.flatMap(({ seat, keyHash }) => {
+          const talker = this.#visitors.get(keyHash)?.connection.talker;
+          return talker ? [{ id: talker.id, seat, muted: talker.muted }] : [];
+        }),
+      }),
     };
     const message: ServerMessage = { type: 'room', room };
     return JSON.stringify(message);

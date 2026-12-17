@@ -1,14 +1,17 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Snapshot } from '../../match/live';
 import { OnlineSession, type OnlineState } from '../../match/online';
 import type { MemberView, RoomView } from '../../match/protocol';
 import type { Saves } from '../../match/saves';
+import { VoiceSession } from '../../voice/voice';
 import { Rules } from '../Rules';
 import { Table } from '../Table';
 import { seatName, type Names } from '../text';
 import styles from './friends.module.css';
 import { Page } from './Page';
 import { Phrases } from './Phrases';
+import { HAS_VOICE } from './server';
+import { Talk } from './Talk';
 import { troubleText } from './texts';
 import { WaitingRoom } from './WaitingRoom';
 
@@ -30,6 +33,7 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
         isHidden: () => document.visibilityState === 'hidden',
       }),
   );
+  const [voice] = useState(() => (HAS_VOICE ? new VoiceSession(session) : null));
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
   useEffect(() => {
@@ -37,14 +41,16 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
       if (document.visibilityState === 'visible') session.check();
     };
     session.start();
+    voice?.start();
     addEventListener('online', check);
     document.addEventListener('visibilitychange', check);
     return () => {
+      voice?.stop();
       session.stop();
       removeEventListener('online', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [session]);
+  }, [session, voice]);
 
   const { connection, room, snapshot, problem } = state;
   const giveUpSeat = () => {
@@ -70,6 +76,7 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
           session.startMatch();
         }}
         onLeave={giveUpSeat}
+        talk={HAS_VOICE && voice && <Talk voice={voice} room={room} corner="none" />}
       />
     );
   }
@@ -88,6 +95,7 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
       snapshot={snapshot}
       saves={saves}
       onGiveUpSeat={giveUpSeat}
+      talk={HAS_VOICE && voice && <Talk voice={voice} room={room} corner="bottomLeft" />}
     />
   );
 }
@@ -122,10 +130,11 @@ interface OnlineTableProps {
   snapshot: Snapshot;
   saves: Saves;
   onGiveUpSeat: () => void;
+  talk: ReactNode;
 }
 
 function OnlineTable(props: OnlineTableProps) {
-  const { session, state, room, snapshot, saves, onGiveUpSeat } = props;
+  const { session, state, room, snapshot, saves, onGiveUpSeat, talk } = props;
   const [hidesOthers, setHidesOthers] = useState(() => saves.loadHidesMessages());
   const { view } = snapshot;
   const names: Names = Object.fromEntries(room.members.map(({ seat, name }) => [seat, name]));
@@ -205,6 +214,7 @@ function OnlineTable(props: OnlineTableProps) {
         said: state.said.filter(({ seat }) => !hidesOthers || seat === view.seat),
         refusal: state.refusal,
         isLost: state.connection !== 'open',
+        talk,
         phrases: (
           <Phrases
             hidesOthers={hidesOthers}

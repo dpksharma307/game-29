@@ -207,7 +207,7 @@ See `specs/features/18-double-redouble/`.
 - Talk and mute at an online table, on the preview only.
 - Afterwards, decide whether to keep, extend or drop it.
 
-**Decide first:** whether Cloudflare's relay can be used without a payment card.
+The devices connect directly, because no free relay fits (**decided 2026-12-17**).
 
 See `specs/features/19-voice-trial/`.
 

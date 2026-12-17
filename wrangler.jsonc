@@ -7,7 +7,8 @@
   "durable_objects": { "bindings": [{ "name": "TABLES", "class_name": "TableObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TableObject"] }],
   // Only pages of our game may use the server.
-  "vars": { "ORIGINS": "https://dpksharma307.github.io" },
+  // VOICE lets people at a table talk with each other. Anything but "on" switches it off.
+  "vars": { "ORIGINS": "https://dpksharma307.github.io", "VOICE": "on" },
   // For one address in a minute. Cloudflare counts them roughly, and we store no addresses.
   "ratelimits": [
     { "name": "CREATIONS", "namespace_id": "291", "simple": { "limit": 5, "period": 60 } },

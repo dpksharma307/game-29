@@ -125,6 +125,7 @@ game-29/
     match/        runner, shuffling, saving
     ui/           React components and styles
     server/       online tables, which run on Cloudflare
+    voice/        talking at an online table, only in the preview
   tests/
     engine/       one test or more per rule ID
     bots/         what the bots do in written situations
@@ -144,7 +145,8 @@ game-29/
 | `engine` | nothing else |
 | `bots` | `engine` types, and card helpers in `engine/cards` |
 | `match` | `engine`, `bots` |
-| `ui` | `match`, `engine` types, React and React DOM |
+| `voice` | `match` |
+| `ui` | `match`, `voice`, `engine` types, React and React DOM |
 | `server` | `match`, `bots`, `engine`, and Cloudflare's own module |
 
 ESLint fails the build if a folder breaks these limits. The engine is also compiled without browser types, so using the browser there is a type error.
@@ -212,6 +214,7 @@ The server runs on Cloudflare Durable Objects (**decided 2026-12-16**), in a fre
 - **Silent players:** the browser tests its connection every 15 seconds, which Cloudflare answers without waking the table. While a clock is running, the server closes connections that it has not heard from for 35 seconds. A page that nobody sees does not connect again until it is looked at.
 - **Sleeping:** a table without a running pause or clock leaves memory and costs nothing. Its connections stay open. So a table sleeps while only one person is playing, or nobody, but not while several are.
 - **Protection:** only pages from `ORIGINS` may use the server. One address can create about 5 tables and connect about 60 times a minute, which Cloudflare counts. A table that is not started is deleted after an hour.
+- **Voice** (a trial, phase 19): browsers connect directly with each other by WebRTC, which needs no library. The server passes on one offer and one answer for each pair of talkers, and Cloudflare's free STUN service tells a browser how it can be reached. Who is talking is kept with the open connection, so it outlasts a sleeping table and is never stored. `VOICE` in `wrangler.jsonc` switches it off, and only builds with `VITE_VOICE=on` contain it.
 - **Trying it:** run `npm run server` and `npm run dev`. A build uses the server named in `VITE_TABLE_SERVER`, and without one offers only the computer.
 - **Publishing:** the server first (`npx wrangler deploy`), then the game (`npm run release`). An older game works with a newer server, but not always the other way round. The address stands in `.env.release`, and both release commands stop if the server does not answer. Without the address, a release offers only the computer, which switches online play off. `npm run release:preview` publishes a build below `/preview/`, and the next release replaces it with a page that leads to the game and keeps the table in the link (`public/preview/`).
 - **What is stored** is explained to players in `src/ui/friends/Stored.tsx`. Whoever changes what the server stores changes that text too. Logging is off, because requests carry addresses. Cloudflare can restore these databases to any moment of the past 30 days, and does not say whether that includes deleted ones.

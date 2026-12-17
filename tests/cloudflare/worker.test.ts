@@ -515,6 +515,41 @@ test('TIME-3, TIME-5: a table sleeps when nobody is playing, and wakes up knowin
   });
 });
 
+test('who is talking is known after the table has slept, and is never stored', async () => {
+  const created = await create(['south', 'north']);
+  const clients = await openAll(created, ['south', 'north']);
+  const [south, north] = [clients.get('south'), clients.get('north')];
+  if (!south || !north) throw new Error('Nobody came');
+  // A bot plays for both, so that the table can sleep.
+  for (const client of [south, north]) client.say({ type: 'leave' });
+  south.say({ type: 'talk', muted: true });
+  north.say({ type: 'talk', muted: false });
+  await until(() => {
+    expect(south.room?.talkers).toHaveLength(2);
+  });
+  const before = south.room?.talkers;
+  const stub = stubOf(created.table);
+  await evictDurableObject(stub, { webSockets: 'hibernate' });
+  const [id] = before?.flatMap((talker) => (talker.seat === 'north' ? [talker.id] : [])) ?? [];
+  south.say({ type: 'signal', to: id ?? '', signal: { kind: 'offer', sdp: 'SECRET-SDP' } });
+  await until(() => {
+    expect(north.all.at(-1)).toContain('SECRET-SDP');
+  });
+  north.say({ type: 'stop-talking' });
+  await until(() => {
+    expect(south.room?.talkers).toEqual(before?.filter(({ seat }) => seat === 'south'));
+  });
+  const stored = await runInDurableObject(stub, (_, { storage }) =>
+    JSON.stringify([
+      storage.sql.exec('SELECT * FROM info').toArray(),
+      storage.sql.exec('SELECT * FROM steps').toArray(),
+    ]),
+  );
+  for (const secret of ['SECRET-SDP', 'talk', ...(before ?? []).map((talker) => talker.id)]) {
+    expect(stored).not.toContain(secret);
+  }
+});
+
 test('TIME-3: a connection that only answers tests of the connection still counts as alive', async () => {
   const created = await create(['south']);
   const client = await Client.open(created, 'south');

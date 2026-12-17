@@ -28,7 +28,18 @@ export interface Env {
   readonly SPEED?: string;
   /** Shortens the time limits for people in the same way. */
   readonly CLOCK_SPEED?: string;
+  /** "on" lets people at a table talk with each other. Anything else switches it off. */
+  readonly VOICE?: string;
 }
+
+/** What is kept with an open connection, so that it is still known after the table has slept. */
+interface Attached {
+  readonly isIdle: boolean;
+  readonly talker: VisitorConnection['talker'];
+}
+
+const attachedTo = (socket: WebSocket): Attached =>
+  (socket.deserializeAttachment() as Attached | null) ?? { isIdle: false, talker: null };
 
 const HOUR = 60 * 60 * 1000;
 
@@ -260,6 +271,7 @@ export class TableObject extends DurableObject<Env> {
       saveMatch: this.#saveSteps,
       speed: Number(this.env.SPEED ?? 1),
       clockSpeed: Number(this.env.CLOCK_SPEED ?? 1),
+      voice: this.env.VOICE === 'on',
     });
   }
 
@@ -340,12 +352,17 @@ export class TableObject extends DurableObject<Env> {
       // A visitor who has just come, or whose table has just woken up, was there until now.
       this.#heardAt.set(socket, Date.now());
       connection = {
-        // Kept with the socket, so that it is still known after the table has slept.
         get isIdle() {
-          return socket.deserializeAttachment() === 'idle';
+          return attachedTo(socket).isIdle;
         },
         set isIdle(isIdle) {
-          if (isIdle !== this.isIdle) socket.serializeAttachment(isIdle ? 'idle' : null);
+          if (isIdle !== this.isIdle) socket.serializeAttachment({ ...attachedTo(socket), isIdle });
+        },
+        get talker() {
+          return attachedTo(socket).talker;
+        },
+        set talker(talker) {
+          socket.serializeAttachment({ ...attachedTo(socket), talker });
         },
         heardAt: () =>
           Math.max(

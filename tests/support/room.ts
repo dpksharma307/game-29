@@ -12,6 +12,7 @@ export class Visitor implements VisitorConnection {
   readonly received: ServerMessage[] = [];
   closed: number | null = null;
   isIdle = false;
+  talker: VisitorConnection['talker'] = null;
   /** Browsers write regularly, unless a test makes this one silent. */
   silentSince: number | null = null;
   heardAt = () => this.silentSince ?? Date.now();
@@ -59,7 +60,7 @@ interface Stored {
   record?: MatchRecord;
 }
 
-export function openRoom(stored: Stored = { members: [] }, alreadyShown = false, seed = 3, changes: Partial<Settings> = {}) {
+export function openRoom(stored: Stored = { members: [] }, alreadyShown = false, seed = 3, changes: Partial<Settings> = {}, voice = false) {
   const room = new Room({
     settings: { ...SETTINGS, ...changes },
     ...stored,
@@ -75,6 +76,7 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
       stored.record = record;
     },
     random: seededSource(seed),
+    voice,
   });
   const visit = (hash: string) => {
     const visitor = new Visitor(room, hash);
@@ -85,8 +87,8 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
 }
 
 /** Four friends, of whom Asha came first. */
-export function seatFour(seed?: number, changes?: Partial<Settings>) {
-  const open = openRoom(undefined, false, seed, changes);
+export function seatFour(seed?: number, changes?: Partial<Settings>, voice?: boolean) {
+  const open = openRoom(undefined, false, seed, changes, voice);
   const [asha, ben, chitra, dev] = ['hash-a', 'hash-b', 'hash-c', 'hash-d'].map(open.visit);
   if (!asha || !ben || !chitra || !dev) throw new Error('Nobody came');
   asha.sit('Asha', 'south');

@@ -50,6 +50,8 @@ export interface OnlineExtras {
   isLost: boolean;
   /** The panel with the ready-made messages. */
   phrases: ReactNode;
+  /** The panel for talking, if there is one. */
+  talk: ReactNode;
 }
 
 interface TableProps {
@@ -178,6 +180,7 @@ export function Table({
             <LastTrick trick={lastTrick} you={you} />
           </Panel>
         )}
+        {online?.talk}
         {online?.phrases}
       </div>
 
