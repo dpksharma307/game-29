@@ -39,5 +39,5 @@ Made while building, and accepted with the phase.
 | # | Question | Choice |
 |---|---|---|
 | 1 | Where is the explanation? | On a page of its own, opened from the screens for creating and joining. The game never asks for consent, because it stores only what playing needs |
-| 2 | What happens to the preview? | Releasing the game removes it, as decided in phase 15. Tables created there can then no longer be opened from their link |
+| 2 | What happens to the preview? | Releasing the game removes it, as decided in phase 15. Since 2026-12-17 its address leads to the game, so that links to tables created there keep working |
 | 3 | Can online play be switched off again? | Yes. Without the address in `.env.release`, a release offers only the computer |

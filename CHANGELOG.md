@@ -7,6 +7,7 @@ Newest first. One section per roadmap phase.
 - The published game offers "Play with friends".
 - "What is stored?" explains what the server keeps about a table and for how long.
 - A release stops if the table server does not answer.
+- Links to the old preview lead to the same table in the published game.
 
 ## Phase 16: Staying connected
 

@@ -99,6 +99,19 @@ test('the published game offers online play, and contacts no server before someo
   expect(code).not.toContain('localhost');
 });
 
+test('a link to the old preview leads to the same table in the game', async ({ browser }) => {
+  const [asha, ben] = [await newFriend(browser, 'Asha'), await newFriend(browser, 'Ben')];
+  const link = await createTable(asha);
+  await join(ben, link.replace('#', 'preview/#'), 'North');
+  expect(ben.page.url()).toBe(link);
+  await expect(asha.page.getByText('Ben', { exact: true })).toBeVisible();
+  // Without a table it leads to the start.
+  await ben.page.goto(`${HOME}preview/`);
+  await expect(ben.page.getByRole('button', { name: 'Play with friends' })).toBeVisible();
+  expect(new URL(ben.page.url()).pathname).toBe(HOME);
+  expect([...asha.errors, ...ben.errors]).toEqual([]);
+});
+
 test('what is stored can be read before creating or joining, and nothing entered is lost', async ({ browser }, { project }) => {
   const { viewport } = project.use;
   const [asha, ben] = [
