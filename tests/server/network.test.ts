@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { unstable_startWorker } from 'wrangler';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import { DEFAULT_SETTINGS } from '../../src/engine/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import type { ServerMessage } from '../../src/match/protocol';
 import { pick } from '../support/random-play';
 import { seededSource } from '../support/seeded';
 import { playOnline } from '../support/online-players';
+
+const ORIGIN = 'https://game.test';
 
 let worker: Awaited<ReturnType<typeof unstable_startWorker>>;
 let address: string;
@@ -15,7 +17,8 @@ beforeAll(async () => {
   worker = await unstable_startWorker({
     config: 'wrangler.jsonc',
     bindings: {
-      CREATE_PASSWORD: { type: 'plain_text', value: 'test password' },
+      ORIGINS: { type: 'plain_text', value: ORIGIN },
+      LIMITS: { type: 'plain_text', value: 'off' },
       SPEED: { type: 'plain_text', value: '500' },
     },
     dev: {
@@ -36,11 +39,12 @@ test.each<[readonly Seat[]]>([[['west']], [['south', 'north']], [['south', 'east
   'people in %j finish a match over real connections',
   async (people) => {
     const random = seededSource(people.length);
+    const settings: Settings = { ...DEFAULT_SETTINGS, matchLength: people.length > 2 ? 3 : 6 };
     const received: ServerMessage[] = [];
     const result = await playOnline({
       address,
-      password: 'test password',
-      settings: DEFAULT_SETTINGS,
+      origin: ORIGIN,
+      settings,
       people,
       choose: (actions) => pick(actions, random),
       onMessage: (message) => received.push(message),
@@ -52,5 +56,8 @@ test.each<[readonly Seat[]]>([[['west']], [['south', 'north']], [['south', 'east
     expect(received.filter((message) => message.type === 'refused')).toEqual([]);
     const seats = received.flatMap((message) => (message.type === 'state' ? [message.snapshot.view.seat] : []));
     expect(new Set(seats)).toEqual(new Set(people));
+    const last = received.filter((message) => message.type === 'state').at(-1);
+    const scores = Object.values(last?.snapshot.view.gamePoints ?? {}).map(Math.abs);
+    expect(Math.max(...scores)).toBe(settings.matchLength);
   },
 );

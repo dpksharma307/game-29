@@ -7,39 +7,78 @@ import {
 import { env, exports } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import { CLOSE, type ServerMessage } from '../../src/match/protocol';
+import { CLOSE, newKey, type ClientMessage, type RoomView, type ServerMessage } from '../../src/match/protocol';
+import worker from '../../src/server/worker';
 
-const SETTINGS = { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: false };
-const DAY = 24 * 60 * 60 * 1000;
+const SETTINGS = {
+  minimumBid: 16,
+  direction: 'counter-clockwise',
+  lastTrickPoint: false,
+  matchLength: 3,
+};
+const ORIGIN = 'https://game.test';
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 type State = Extract<ServerMessage, { type: 'state' }>;
 
 interface Created {
   table: string;
-  keys: Partial<Record<Seat, string>>;
+  keys: ReadonlyMap<Seat, string>;
 }
 
-const post = (body: string, password = 'test password') =>
+/** Every caller has another address, unless a test is about that. */
+let callers = 0;
+const nextAddress = () => `address ${String(++callers)}`;
+
+const post = (body: string, origin = ORIGIN, address = nextAddress()) =>
   exports.default.fetch('https://tables.test/tables', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${password}` },
+    headers: { Origin: origin, 'CF-Connecting-IP': address },
     body,
   });
 
-async function create(people: readonly Seat[]): Promise<Created> {
-  const response = await post(JSON.stringify({ settings: SETTINGS, people }));
+/** Creates a table, without seating anyone but its creator in the South. */
+async function createTable(key = newKey()): Promise<string> {
+  const response = await post(JSON.stringify({ settings: SETTINGS, name: 'Player south', key }));
   expect(response.status).toBe(201);
-  return response.json();
+  const created: { table: string } = await response.json();
+  expect(Object.keys(created)).toEqual(['table']);
+  return created.table;
 }
 
-const connect = (table: string, protocols: string) =>
+const connect = (table: string, protocols: string, origin = ORIGIN, address = nextAddress()) =>
   exports.default.fetch(`https://tables.test/tables/${table}`, {
-    headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': protocols },
+    headers: {
+      Upgrade: 'websocket',
+      'Sec-WebSocket-Protocol': protocols,
+      Origin: origin,
+      'CF-Connecting-IP': address,
+    },
   });
+
+/** Why a connection was accepted only to be closed, or null if it stays open. */
+async function closeCode(response: Response): Promise<number | null> {
+  expect(response.status).toBe(101);
+  const socket = response.webSocket;
+  if (!socket) throw new Error('No connection');
+  return new Promise((resolve) => {
+    socket.addEventListener('close', ({ code }) => {
+      resolve(code);
+    });
+    socket.addEventListener('message', () => {
+      resolve(null);
+      socket.close();
+    });
+    socket.accept();
+  });
+}
 
 /** A player with an open connection. */
 class Client {
   readonly states: State[] = [];
+  readonly all: string[] = [];
+  room: RoomView | null = null;
   closed: number | null = null;
   readonly socket: WebSocket;
 
@@ -47,7 +86,10 @@ class Client {
     this.socket = socket;
     socket.accept();
     socket.addEventListener('message', ({ data }) => {
+      this.all.push(data as string);
+      if (data === 'pong') return;
       const message = JSON.parse(data as string) as ServerMessage;
+      if (message.type === 'room') this.room = message.room;
       if (message.type === 'state') this.states.push(message);
     });
     socket.addEventListener('close', ({ code }) => {
@@ -57,7 +99,7 @@ class Client {
   }
 
   static async open({ table, keys }: Created, seat: Seat): Promise<Client> {
-    const response = await connect(table, `game-29, ${keys[seat] ?? ''}`);
+    const response = await connect(table, `game-29, ${keys.get(seat) ?? ''}`);
     expect(response.status).toBe(101);
     expect(response.headers.get('Sec-WebSocket-Protocol')).toBe('game-29');
     if (!response.webSocket) throw new Error('No connection');
@@ -73,6 +115,10 @@ class Client {
   act(action = this.snapshot.actions[0]) {
     this.socket.send(JSON.stringify({ type: 'act', action }));
   }
+
+  say(message: ClientMessage) {
+    this.socket.send(JSON.stringify(message));
+  }
 }
 
 const until = (check: () => void) => expect.poll(() => {
@@ -86,6 +132,24 @@ const openAll = async (created: Created, people: readonly Seat[]) => {
   return clients;
 };
 
+/** Creates a table, seats these people and starts the match. The first one is the host. */
+async function create(people: readonly Seat[]): Promise<Created> {
+  const keys = new Map(people.map((seat) => [seat, newKey()]));
+  const [host = 'south'] = people;
+  const table = await createTable(keys.get(host));
+  const clients = await openAll({ table, keys }, people);
+  for (const [seat, client] of clients) client.say({ type: 'sit', name: `Player ${seat[0] ?? ''}`, seat });
+  await until(() => {
+    expect(clients.get(host)?.room?.members.length).toBe(people.length);
+  });
+  clients.get(host)?.say({ type: 'start' });
+  await until(() => {
+    for (const client of clients.values()) expect(client.room?.started).toBe(true);
+  });
+  for (const { socket } of clients.values()) socket.close();
+  return { table, keys };
+}
+
 const actorOf = (clients: Map<Seat, Client>) =>
   [...clients.values()].find((client) => client.states.length > 0 && client.snapshot.actions.length > 0);
 
@@ -96,31 +160,66 @@ const countSteps = (table: string) =>
     storage.sql.exec<{ count: number }>('SELECT count(*) AS count FROM steps').one().count,
   );
 
-test('creating a table needs the password and a proper request', async () => {
-  const good = JSON.stringify({ settings: SETTINGS, people: ['south'] });
-  expect((await post(good, 'wrong')).status).toBe(401);
-  expect((await post(good, '')).status).toBe(401);
+test('creating a table needs our own website and a proper request', async () => {
+  const request = { settings: SETTINGS, name: 'Asha', key: newKey() };
+  const good = JSON.stringify(request);
+  for (const origin of ['', 'https://other.test', 'https://game.test.other.test', 'http://game.test', 'null']) {
+    const response = await post(good, origin);
+    expect([origin, response.status, response.headers.get('Access-Control-Allow-Origin')]).toEqual([origin, 403, null]);
+  }
   for (const body of [
     '', 'null', '{}', '[]',
-    JSON.stringify({ settings: SETTINGS, people: [] }),
-    JSON.stringify({ settings: SETTINGS, people: ['south', 'south'] }),
-    JSON.stringify({ settings: SETTINGS, people: ['up'] }),
-    JSON.stringify({ settings: { ...SETTINGS, minimumBid: 1 }, people: ['south'] }),
-    JSON.stringify({ settings: SETTINGS, people: ['south'], x: 'x'.repeat(2000) }),
+    JSON.stringify({ ...request, name: ' ' }),
+    JSON.stringify({ ...request, name: 'Thirteen char' }),
+    JSON.stringify({ ...request, name: 7 }),
+    JSON.stringify({ ...request, key: 'short' }),
+    JSON.stringify({ ...request, key: undefined }),
+    JSON.stringify({ ...request, settings: { ...SETTINGS, minimumBid: 1 } }),
+    JSON.stringify({ ...request, settings: { ...SETTINGS, matchLength: 4 } }),
+    JSON.stringify({ ...request, x: 'x'.repeat(2000) }),
   ]) {
     expect((await post(body)).status, body.slice(0, 80)).toBe(400);
   }
-  expect((await exports.default.fetch('https://tables.test/tables')).status).toBe(404);
+  const response = await post(good);
+  expect(response.status).toBe(201);
+  // Without this the browser would not show our page the answer.
+  expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ORIGIN);
   expect((await exports.default.fetch('https://tables.test/')).status).toBe(404);
 });
 
-test('keys are long, different, stored only as hashes, and never sent', async () => {
-  const created = await create(SEATS);
-  const keys = Object.values(created.keys);
-  expect(new Set(keys).size).toBe(4);
-  for (const key of keys) expect(key).toMatch(/^[0-9a-f]{64}$/);
-  expect(created.table).toMatch(/^[0-9a-f]{64}$/);
+test('one address can create only a few tables and connect only so often in a minute', async () => {
+  const body = () => JSON.stringify({ settings: SETTINGS, name: 'Asha', key: newKey() });
+  const statuses = [];
+  for (let count = 0; count < 8; count++) statuses.push((await post(body(), ORIGIN, 'greedy')).status);
+  expect(statuses).toEqual([201, 201, 201, 201, 201, 429, 429, 429]);
+  expect((await post(body(), ORIGIN, 'someone else')).status).toBe(201);
 
+  const table = await createTable();
+  const codes = [];
+  for (let count = 0; count < 62; count++) {
+    codes.push(await closeCode(await connect(table, `game-29, ${newKey()}`, ORIGIN, 'restless')));
+  }
+  expect(codes.slice(0, 60)).toEqual(Array.from({ length: 60 }, () => null));
+  expect(codes.slice(60)).toEqual([CLOSE.busy, CLOSE.busy]);
+});
+
+test('when the free plan is used up for the day, people are told so', async () => {
+  const used = () => Promise.reject(new Error('Exceeded allowed duration in Durable Objects free tier.'));
+  const TABLES = { newUniqueId: () => '', idFromString: () => '', get: () => ({ create: used, fetch: used }) };
+  const usedUp = { ...env, TABLES } as unknown as typeof env;
+  const headers = { Origin: ORIGIN, 'CF-Connecting-IP': nextAddress() };
+  const body = JSON.stringify({ settings: SETTINGS, name: 'Asha', key: newKey() });
+  const creation = new Request('https://tables.test/tables', { method: 'POST', headers, body });
+  const response = await worker.fetch(creation as never, usedUp);
+  expect([response.status, response.headers.get('Access-Control-Allow-Origin')]).toEqual([503, ORIGIN]);
+  const connection = new Request(`https://tables.test/tables/${'0'.repeat(64)}`, {
+    headers: { ...headers, Upgrade: 'websocket' },
+  });
+  expect(await closeCode(await worker.fetch(connection as never, usedUp))).toBe(CLOSE.limit);
+});
+
+test('keys are stored only as hashes, and never sent', async () => {
+  const created = await create(SEATS);
   const clients = await openAll(created, SEATS);
   await until(() => {
     expect(actorOf(clients)).toBeDefined();
@@ -128,41 +227,109 @@ test('keys are long, different, stored only as hashes, and never sent', async ()
   const stored = await runInDurableObject(stubOf(created.table), (_, { storage }) =>
     JSON.stringify(['info', 'steps'].map((name) => storage.sql.exec(`SELECT * FROM ${name}`).toArray())),
   );
-  const sent = JSON.stringify([...clients.values()].map(({ states }) => states));
-  expect(stored).toContain('keyHashes');
-  for (const key of keys) {
+  const sent = JSON.stringify([...clients.values()].map(({ all }) => all));
+  expect(stored).toContain('keyHash');
+  for (const key of created.keys.values()) {
     expect(stored).not.toContain(key);
     expect(sent).not.toContain(key);
   }
-  expect(sent).not.toContain('keyHashes');
+  expect(sent).not.toMatch(/hash/i);
 });
 
-test('only the right key opens a seat, and everything else looks like no table at all', async () => {
-  const [one, other] = [await create(['south', 'north']), await create(['south', 'north'])];
-  const missing = env.TABLES.newUniqueId().toString();
-  const key = one.keys.south ?? '';
-  const refused: [string, string][] = [
-    [one.table, 'game-29'],
-    [one.table, 'game-29, '],
-    [one.table, 'game-29, wrong'],
-    [one.table, 'game-29, undefined'],
-    [one.table, `game-29, ${other.keys.south ?? ''}`],
-    [one.table, `other, ${key}`],
-    [one.table, `game-29, ${key}, more`],
-    [other.table, `game-29, ${key}`],
-    [missing, `game-29, ${key}`],
-    ['0'.repeat(64), `game-29, ${key}`],
-    ['x', `game-29, ${key}`],
-  ];
-  for (const [table, protocols] of refused) {
-    const response = await connect(table, protocols);
-    expect([response.status, await response.text()]).toEqual([404, 'Not found']);
+test('who may connect, and what the others are told', async () => {
+  const waiting = await createTable();
+  const started = await create(['south', 'north']);
+  const key = started.keys.get('south') ?? '';
+  // Anyone with the link sees the waiting room, but only players see a match.
+  expect(await closeCode(await connect(waiting, `game-29, ${newKey()}`))).toBeNull();
+  expect(await closeCode(await connect(started.table, `game-29, ${newKey()}`))).toBe(CLOSE.started);
+  expect(await closeCode(await connect(env.TABLES.newUniqueId().toString(), `game-29, ${key}`))).toBe(CLOSE.gone);
+  expect(await closeCode(await connect('0'.repeat(64), `game-29, ${key}`))).toBe(CLOSE.gone);
+  for (const protocols of ['game-29', 'game-29, ', 'game-29, wrong', `other, ${key}`, `game-29, ${key}, more`]) {
+    expect((await connect(started.table, protocols)).status, protocols).toBe(400);
   }
-  expect((await exports.default.fetch(`https://tables.test/tables/${one.table}`)).status).toBe(426);
-  const client = await Client.open(one, 'south');
+  expect((await connect('x', `game-29, ${key}`)).status).toBe(404);
+  expect((await connect(started.table, `game-29, ${key}`, 'https://other.test')).status).toBe(403);
+  expect((await connect(started.table, `game-29, ${key}`, '')).status).toBe(403);
+  const plain = await exports.default.fetch(`https://tables.test/tables/${started.table}`, { headers: { Origin: ORIGIN } });
+  expect(plain.status).toBe(426);
+  const client = await Client.open(started, 'south');
   await until(() => {
     expect(client.snapshot.view.seat).toBe('south');
   });
+});
+
+test('the server answers a ping without changing anything', async () => {
+  const created = await create(['south']);
+  const client = await Client.open(created, 'south');
+  client.socket.send('ping');
+  await until(() => {
+    expect(client.all).toContain('pong');
+  });
+  expect(client.closed).toBeNull();
+});
+
+test('the waiting room survives sleep and a stop', async () => {
+  const keys = new Map<Seat, string>([['south', newKey()], ['east', newKey()]]);
+  const table = await createTable(keys.get('south'));
+  const south = await Client.open({ table, keys }, 'south');
+  const east = await Client.open({ table, keys }, 'east');
+  await evictDurableObject(stubOf(table), { webSockets: 'hibernate' });
+  east.say({ type: 'sit', name: 'Ben', seat: 'east' });
+  await until(() => {
+    expect(south.room?.members.map(({ name }) => name)).toEqual(['Player south', 'Ben']);
+  });
+  // Somebody leaving is noticed, also when that is what wakes the table.
+  await evictDurableObject(stubOf(table), { webSockets: 'hibernate' });
+  east.socket.close();
+  await until(() => {
+    expect(south.room?.members[1]).toEqual({ seat: 'east', name: 'Ben', away: true });
+  });
+  await evictDurableObject(stubOf(table), { webSockets: 'close' });
+  const again = await Client.open({ table, keys }, 'east');
+  await until(() => {
+    expect(again.room).toMatchObject({ you: 'east', host: 'east', started: false });
+  });
+});
+
+test('another match with the same people keeps working after a stop', async () => {
+  const created = await create(['south']);
+  let client = await Client.open(created, 'south');
+  const playToEnd = async () => {
+    for (let moves = 0; moves < 5000; moves++) {
+      await until(() => {
+        const { snapshot } = client;
+        const waits = snapshot.view.deal?.stage.name === 'finished' && !snapshot.trickWinner;
+        expect(snapshot.actions.length > 0 || waits).toBe(true);
+      });
+      const { snapshot, states } = client;
+      if (snapshot.view.matchWinner) return;
+      const { length } = states;
+      if (snapshot.actions.length > 0) client.act();
+      else client.say({ type: 'ready' });
+      await until(() => {
+        expect(client.states.length).toBeGreaterThan(length);
+      });
+    }
+  };
+  await playToEnd();
+  const steps = await countSteps(created.table);
+  client.say({ type: 'start' });
+  await until(() => {
+    expect(client.snapshot.view.matchWinner).toBeNull();
+    expect(client.snapshot.actions.length).toBeGreaterThan(0);
+  });
+  client.act();
+  await until(() => {
+    expect(client.snapshot.actions.length).toBeGreaterThan(0);
+  });
+  const before = client.snapshot;
+  await evictDurableObject(stubOf(created.table), { webSockets: 'close' });
+  client = await Client.open(created, 'south');
+  await until(() => {
+    expect(client.snapshot).toEqual(before);
+  });
+  expect(await countSteps(created.table)).toBeGreaterThan(steps);
 });
 
 test('a table goes on after it was stopped or asleep, at every stage of a deal', async () => {
@@ -180,6 +347,15 @@ test('a table goes on after it was stopped or asleep, at every stage of a deal',
     const actor = actorOf(clients);
     if (!actor) break;
     stages.add(actor.snapshot.view.deal?.stage.name ?? '');
+    if (actor.snapshot.trickWinner) {
+      // A pair can be declared for 50 ms at this speed, too short to compare before and after.
+      const { length } = actor.states;
+      actor.act();
+      await until(() => {
+        expect(actor.states.length).toBeGreaterThan(length);
+      });
+      continue;
+    }
     const before = [...clients.values()].map(({ snapshot }) => snapshot);
     if (moves % 3 === 1) {
       // Asleep below: out of memory, with the connections still open.
@@ -222,7 +398,7 @@ test('a table is deleted 24 hours after its last move, and not before', async ()
       storage.sql.exec("SELECT count(*) AS count FROM sqlite_master WHERE name IN ('info', 'steps')").one().count,
     );
 
-  // The first alarm comes a day after it was created, but there has been a move since.
+  // The first alarm comes an hour after it was created, but the match has started.
   expect(await runDurableObjectAlarm(stub)).toBe(true);
   expect(await countRows()).toBe(2);
   expect(client.closed).toBeNull();
@@ -231,16 +407,34 @@ test('a table is deleted 24 hours after its last move, and not before', async ()
 
   await runInDurableObject(stub, (_, { storage }) => {
     storage.sql.exec('UPDATE steps SET at = ?', Date.now() - DAY);
+    const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
+    storage.sql.exec('UPDATE info SET json = ?', json.replace(/"startedAt":\d+/, '"startedAt":0'));
   });
+  // What it remembers itself is gone after sleeping.
+  await evictDurableObject(stub, { webSockets: 'hibernate' });
   expect(await runDurableObjectAlarm(stub)).toBe(true);
   expect(await countRows()).toBe(0);
   await until(() => {
     expect(client.closed).toBe(CLOSE.gone);
   });
-  expect((await connect(created.table, `game-29, ${created.keys.south ?? ''}`)).status).toBe(404);
+  expect(await closeCode(await connect(created.table, `game-29, ${created.keys.get('south') ?? ''}`))).toBe(CLOSE.gone);
   // Nothing comes back when the table is started again either.
   await abortAllDurableObjects();
-  expect((await connect(created.table, `game-29, ${created.keys.south ?? ''}`)).status).toBe(404);
+  expect(await closeCode(await connect(created.table, `game-29, ${created.keys.get('south') ?? ''}`))).toBe(CLOSE.gone);
+});
+
+test('a table that nobody starts is deleted after an hour', async () => {
+  const table = await createTable();
+  const stub = stubOf(table);
+  const alarm = await runInDurableObject(stub, (_, { storage }) => storage.getAlarm());
+  expect(Math.abs((alarm ?? 0) - Date.now() - HOUR)).toBeLessThan(60_000);
+  await runInDurableObject(stub, (_, { storage }) => {
+    const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
+    storage.sql.exec('UPDATE info SET json = ?', json.replace(/"createdAt":\d+/, '"createdAt":0'));
+  });
+  await evictDurableObject(stub);
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  expect(await closeCode(await connect(table, `game-29, ${newKey()}`))).toBe(CLOSE.gone);
 });
 
 test('a table stored by an older version is closed instead of played wrongly', async () => {
@@ -252,14 +446,14 @@ test('a table stored by an older version is closed instead of played wrongly', a
   });
   await runInDurableObject(stub, (_, { storage }) => {
     const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
-    storage.sql.exec('UPDATE info SET json = ?', JSON.stringify({ ...JSON.parse(json) as object, version: 1 }));
+    storage.sql.exec('UPDATE info SET json = ?', JSON.stringify({ ...JSON.parse(json) as object, version: '1' }));
   });
   await evictDurableObject(stub, { webSockets: 'hibernate' });
   client.act();
   await until(() => {
     expect(client.closed).toBe(CLOSE.gone);
   });
-  expect((await connect(created.table, `game-29, ${created.keys.south ?? ''}`)).status).toBe(404);
+  expect(await closeCode(await connect(created.table, `game-29, ${created.keys.get('south') ?? ''}`))).toBe(CLOSE.gone);
 });
 
 test('each move writes one row', async () => {

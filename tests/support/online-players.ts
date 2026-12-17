@@ -1,13 +1,14 @@
 import type { Action } from '../../src/engine/actions';
 import type { Seat, Team } from '../../src/engine/seats';
 import type { Settings } from '../../src/engine/settings';
-import type { ServerMessage } from '../../src/match/protocol';
 import type { SeatView } from '../../src/engine/view';
+import type { ClientMessage, ServerMessage } from '../../src/match/protocol';
 
 interface OnlineGame {
   /** Where the server is, such as `http://127.0.0.1:8787/`. */
   address: string;
-  password: string;
+  /** The website that the players pretend to use. */
+  origin: string;
   settings: Settings;
   people: readonly Seat[];
   choose: (actions: readonly Action[], view: SeatView) => Action;
@@ -26,22 +27,30 @@ export interface OnlineResult {
   rejoin: () => Promise<number>;
 }
 
-/** Creates a table and plays one whole match on it, with one connection for each person. */
+/** 64 characters, like the keys of real players. */
+const keyOf = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');
+
+/** Creates a table, seats everyone and plays one whole match, with one connection for each person. */
 export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
-  const { address, password, settings, people, choose, onMessage } = game;
+  const { address, origin, settings, people, choose, onMessage } = game;
+  const [host = 'south'] = people;
+  const keys = new Map(people.map((seat) => [seat, keyOf()]));
   const start = Date.now();
   const response = await fetch(new URL('/tables', address), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${password}` },
-    body: JSON.stringify({ settings, people }),
+    headers: { Origin: origin },
+    body: JSON.stringify({ settings, name: `Player ${host[0] ?? ''}`, key: keys.get(host) }),
   });
   if (response.status !== 201) throw new Error(`No table: ${String(response.status)}`);
-  const { table, keys } = (await response.json()) as { table: string; keys: Record<Seat, string> };
+  const { table } = (await response.json()) as { table: string };
   const url = new URL(`/tables/${table}`, address);
   url.protocol = url.protocol.replace('http', 'ws');
+  const open = (seat: Seat) =>
+    new WebSocket(url, { protocols: ['game-29', keys.get(seat) ?? ''], headers: { Origin: origin } });
 
   const sockets = new Set<WebSocket>();
   let isOver = false;
+  let hasStarted = false;
   let reconnections = 0;
   let messagesSent = 0;
   let deals = 0;
@@ -49,13 +58,14 @@ export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
   try {
     const winner = await new Promise<Team>((resolve, reject) => {
       const play = (seat: Seat) => {
-        const socket = new WebSocket(url, ['game-29', keys[seat]]);
+        const socket = open(seat);
         sockets.add(socket);
-        const send = (message: object) => {
+        const send = (message: ClientMessage) => {
           messagesSent++;
           socket.send(JSON.stringify(message));
         };
         let isReady = false;
+        let hasAsked = false;
         socket.addEventListener('close', ({ code }) => {
           sockets.delete(socket);
           if (isOver) return;
@@ -69,10 +79,24 @@ export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
         socket.addEventListener('message', ({ data }) => {
           const message = JSON.parse(data as string) as ServerMessage;
           onMessage?.(message, seat);
+          if (message.type === 'room') {
+            const { you, host: current, members, started } = message.room;
+            if (!started && you !== seat && !hasAsked) {
+              hasAsked = true;
+              send({ type: 'sit', name: `Player ${seat[0] ?? ''}`, seat });
+            }
+            const isFull = people.every((person) =>
+              members.some((member) => member.seat === person && !member.away),
+            );
+            if (!started && !hasStarted && isFull && you === seat && current === seat) {
+              hasStarted = true;
+              send({ type: 'start' });
+            }
+          }
           if (message.type !== 'state') return;
           const { view, actions, trickWinner } = message.snapshot;
           const stage = view.deal?.stage.name;
-          if (seat === people[0]) {
+          if (seat === host) {
             if (stage === 'auction' && !wasAuction) deals++;
             wasAuction = stage === 'auction';
           }
@@ -91,9 +115,9 @@ export async function playOnline(game: OnlineGame): Promise<OnlineResult> {
     const rejoin = () =>
       new Promise<number>((resolve, reject) => {
         const begin = Date.now();
-        const [first = 'south'] = people;
-        const socket = new WebSocket(url, ['game-29', keys[first]]);
-        socket.addEventListener('message', () => {
+        const socket = open(host);
+        socket.addEventListener('message', ({ data }) => {
+          if ((JSON.parse(data as string) as ServerMessage).type !== 'state') return;
           resolve(Date.now() - begin);
           socket.close();
         });

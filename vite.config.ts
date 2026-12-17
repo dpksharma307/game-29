@@ -23,7 +23,7 @@ export default defineConfig({
         plugins: [
           cloudflareTest({
             wrangler: { configPath: './wrangler.jsonc' },
-            miniflare: { bindings: { CREATE_PASSWORD: 'test password', SPEED: '100' } },
+            miniflare: { bindings: { ORIGINS: 'https://game.test', SPEED: '100' } },
           }),
         ],
         test: { name: 'cloudflare', include: ['tests/cloudflare/**/*.test.ts'], testTimeout: 60_000 },

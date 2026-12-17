@@ -2,16 +2,12 @@ import type { Action } from '../engine/actions';
 import type { Seat } from '../engine/seats';
 import type { Settings } from '../engine/settings';
 import { LiveMatch, type Snapshot } from '../match/live';
-import { CLOSE, clientMessageFrom, type ServerMessage } from '../match/protocol';
+import { CLOSE, type ServerMessage, type TableMessage } from '../match/protocol';
 import type { RandomSource } from '../match/random';
 import type { MatchRecord } from '../match/record';
 
 /** How long the result of a deal stays if not everyone is ready, in milliseconds. */
 export const RESULT_TIME = 15_000;
-
-/** More messages than this at once, or a second in the long run, close a connection. */
-const BURST = 30;
-const PER_SECOND = 5;
 
 /** A way to reach one player. */
 export interface Connection {
@@ -23,9 +19,6 @@ interface Player {
   readonly connection: Connection;
   /** The last state sent, so that a player is told only when something changed for them. */
   sent: string;
-  /** How many messages they may still send now. It fills up again with time. */
-  allowance: number;
-  heardAt: number;
 }
 
 interface TableOptions {
@@ -40,13 +33,12 @@ interface TableOptions {
 }
 
 /**
- * One online table: the match, and the people connected to it. Each connection
+ * One match on an online table, and the players connected to it. Each connection
  * belongs to a seat and gets only what that seat may know. This knows nothing
  * about the network or where the match is stored.
  */
 export class OnlineTable {
   readonly #match: LiveMatch;
-  readonly #people: readonly Seat[];
   readonly #speed: number;
   readonly #players = new Map<Seat, Player>();
   readonly #ready = new Set<Seat>();
@@ -54,7 +46,6 @@ export class OnlineTable {
   #nextDeal: ReturnType<typeof setTimeout> | undefined;
 
   constructor({ people, speed = 1, ...options }: TableOptions) {
-    this.#people = people;
     this.#speed = speed;
     this.#match = new LiveMatch({ ...options, people, speed, equalPairWait: true });
     this.#match.subscribe(() => {
@@ -66,10 +57,16 @@ export class OnlineTable {
     return this.#match.record;
   }
 
+  /** Whether the match has been won, and its last trick is no longer shown. */
+  get isOver(): boolean {
+    const { view, trickWinner } = this.#lookAtTable();
+    return view.matchWinner !== null && !trickWinner;
+  }
+
   /** Gives a seat to a connection. An earlier connection of that seat is closed. */
   connect(seat: Seat, connection: Connection): void {
     const earlier = this.#players.get(seat);
-    this.#players.set(seat, { connection, sent: '', allowance: BURST, heardAt: Date.now() });
+    this.#players.set(seat, { connection, sent: '' });
     earlier?.connection.close(CLOSE.replaced);
     this.#update();
   }
@@ -77,8 +74,7 @@ export class OnlineTable {
   /** Takes over the connections from before the table slept. Their players have the current state. */
   wakeUp(connections: ReadonlyMap<Seat, Connection>): void {
     for (const [seat, connection] of connections) {
-      const sent = this.#stateFor(seat);
-      this.#players.set(seat, { connection, sent, allowance: BURST, heardAt: Date.now() });
+      this.#players.set(seat, { connection, sent: this.#stateFor(seat) });
     }
     this.#update();
   }
@@ -90,21 +86,15 @@ export class OnlineTable {
     this.#update();
   }
 
-  /** Handles whatever a player sent. Anything that is not a fitting message is ignored. */
-  receive(seat: Seat, connection: Connection, text: string): void {
+  /** Handles what a player sent. Whatever does not fit the moment is ignored. */
+  receive(seat: Seat, message: TableMessage): void {
     const player = this.#players.get(seat);
-    if (player?.connection !== connection) return;
-    if (!this.#mayGoOn(player)) {
-      this.disconnect(seat, connection);
-      connection.close(CLOSE.tooMany);
-      return;
-    }
-    const message = clientMessageFrom(text);
-    if (message?.type === 'ready' && this.#isBetweenDeals()) {
+    if (!player) return;
+    if (message.type === 'ready') {
+      if (!this.#isBetweenDeals()) return;
       this.#ready.add(seat);
       this.#update();
-    }
-    if (message?.type === 'act' && fits(this.#match.look(seat), message.action)) {
+    } else if (fits(this.#match.look(seat), message.action)) {
       const refusal = this.#match.act(seat, message.action);
       if (refusal) send(player, { type: 'refused', refusal });
     }
@@ -135,15 +125,13 @@ export class OnlineTable {
     }
   }
 
-  /** The match waits for everyone before its first deal, and stands still when nobody is there. */
+  /** The match stands still when nobody is there. */
   #run(): void {
     const isOpen = this.#players.size > 0;
-    const hasStarted = this.#lookAtTable().view.deal !== null;
     if (this.#running && !isOpen) {
       this.#running = false;
       this.#match.stop();
     } else if (!this.#running && isOpen) {
-      if (!hasStarted && this.#players.size < this.#people.length) return;
       this.#running = true;
       this.#match.start();
     }
@@ -157,15 +145,6 @@ export class OnlineTable {
   #isBetweenDeals(): boolean {
     const { view, trickWinner } = this.#lookAtTable();
     return view.deal?.stage.name === 'finished' && !trickWinner && !view.matchWinner;
-  }
-
-  /** Counts a message, and tells whether the player is still within the limits. */
-  #mayGoOn(player: Player): boolean {
-    const now = Date.now();
-    const regained = ((now - player.heardAt) / 1000) * PER_SECOND * this.#speed;
-    player.allowance = Math.min(player.allowance + regained, BURST) - 1;
-    player.heardAt = now;
-    return player.allowance >= 0;
   }
 
   /** For what is the same for everyone. */

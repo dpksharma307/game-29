@@ -6,6 +6,13 @@
   "compatibility_date": "2026-12-10",
   "durable_objects": { "bindings": [{ "name": "TABLES", "class_name": "TableObject" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TableObject"] }],
+  // Only pages of our game may use the server.
+  "vars": { "ORIGINS": "https://dpksharma307.github.io" },
+  // For one address in a minute. Cloudflare counts them roughly, and we store no addresses.
+  "ratelimits": [
+    { "name": "CREATIONS", "namespace_id": "291", "simple": { "limit": 5, "period": 60 } },
+    { "name": "CONNECTIONS", "namespace_id": "292", "simple": { "limit": 60, "period": 60 } }
+  ],
   // Requests would be logged with the address of a table and who asked for it.
   "observability": { "enabled": false },
   "send_metrics": false

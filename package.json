@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "server": "wrangler dev",
+    "server": "wrangler dev --var ORIGINS:http://localhost:5173 --var LIMITS:off",
     "server:measure": "node scripts/measure-server.ts",
     "preview": "vite preview",
     "typecheck": "tsc -b",

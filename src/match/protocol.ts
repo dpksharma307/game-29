@@ -3,51 +3,140 @@ import { TRUMPS } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import type { Settings } from '../engine/settings';
 import type { Snapshot } from './live';
+import { isNameTaken, usableName } from './names';
 import { cardFrom, objectFrom, seatFrom, settingsFrom } from './record';
 
-/** What a player sends to an online table. It never names a seat: the connection decides that. */
-export type ClientMessage =
+/** The ready-made messages. There is no other way to write to the others. */
+export const PHRASES = [
+  'good-luck',
+  'well-played',
+  'thank-you',
+  'sorry',
+  'one-moment',
+  'good-game',
+] as const;
+export type Phrase = (typeof PHRASES)[number];
+
+/** How long a player waits before sending another one, in milliseconds. */
+export const PHRASE_PAUSE = 5000;
+
+/** What a seated player sends about the match. It never names a seat: the connection decides that. */
+export type TableMessage =
   | { readonly type: 'act'; readonly action: Action }
   /** The player has read the result, and wants the next deal. */
   | { readonly type: 'ready' };
 
-/** What an online table sends to one player. */
+/** Everything a visitor of an online table can send. */
+export type ClientMessage =
+  | TableMessage
+  /** Takes a free seat, or changes seat or name. Only until the match starts. */
+  | { readonly type: 'sit'; readonly name: string; readonly seat: Seat }
+  | { readonly type: 'leave' }
+  /** The host starts the match, or another one after it. */
+  | { readonly type: 'start' }
+  | { readonly type: 'say'; readonly phrase: Phrase };
+
+/** A person at the table, as everyone with the link may see them. */
+export interface MemberView {
+  readonly seat: Seat;
+  readonly name: string;
+  /** Not connected at the moment. */
+  readonly away: boolean;
+}
+
+/** Who is at a table, as one visitor sees it. */
+export interface RoomView {
+  /** The visitor's own seat, or null if they have none. */
+  readonly you: Seat | null;
+  /** Who can start the match: whoever has been here longest, of those who are connected. */
+  readonly host: Seat | null;
+  readonly members: readonly MemberView[];
+  readonly settings: Settings;
+  readonly started: boolean;
+}
+
+/** Why somebody did not get a seat. */
+export type SeatProblem = 'seat-taken' | 'name-taken' | 'name-unusable';
+
+/** What an online table sends to one visitor. */
 export type ServerMessage =
+  | { readonly type: 'room'; readonly room: RoomView }
+  | { readonly type: 'not-seated'; readonly problem: SeatProblem }
   | {
       readonly type: 'state';
       readonly snapshot: Snapshot;
       /** Who is ready for the next deal. */
       readonly ready: readonly Seat[];
     }
-  | { readonly type: 'refused'; readonly refusal: Refusal };
+  | { readonly type: 'refused'; readonly refusal: Refusal }
+  | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase };
 
-/** What creating a table needs. */
+/** What creating a table needs. Its creator is the first person there. */
 export interface TableRequest {
   readonly settings: Settings;
-  /** The seats of people. Bots play the others. */
-  readonly people: readonly Seat[];
+  readonly name: string;
+  /** The creator's secret, which opens their seat again later. */
+  readonly key: string;
 }
+
+/** The name of our messages. A visitor connects with it and their key as WebSocket protocols. */
+export const PROTOCOL = 'game-29';
+
+/** A visitor sends PING now and then. The answer shows that the connection still works. */
+export const PING = 'ping';
+export const PONG = 'pong';
 
 /** Why the server closed a connection. */
 export const CLOSE = {
   /** The same player has connected again, for example in another window. */
   replaced: 4001,
-  /** The table has been deleted, or can no longer be read. */
+  /** There is no such table, or it has been deleted or can no longer be read. */
   gone: 4002,
   /** Far more messages than playing needs. */
   tooMany: 4003,
+  /** The match has started, and this visitor is not one of its players. */
+  started: 4004,
+  /** Too many connections, from one address or to one table. Later it may work. */
+  busy: 4005,
+  /** The server has used up what it may use in a day. */
+  limit: 4006,
 } as const;
 
-/** Longer than any real message. */
-const MAX_LENGTH = 200;
+/** A player's secret: 256 random bits, as text. */
+export const newKey = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(32))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
 
-/** Reads a player's message, or returns null if it is anything else than one. */
+export const isKey = (text: unknown): text is string =>
+  typeof text === 'string' && /^[0-9a-f]{64}$/.test(text);
+
+/** Whether a text has the form of a table's ID, which is also what invites people to it. */
+export const isTableId = isKey;
+
+/** Longer than any real message. */
+const MAX_LENGTH = 1000;
+
+/** Reads a visitor's message, or returns null if it is anything else than one. */
 export function clientMessageFrom(text: string): ClientMessage | null {
   if (text.length > MAX_LENGTH) return null;
   try {
     const message = objectFrom(JSON.parse(text));
-    if (message.type === 'ready') return { type: 'ready' };
-    if (message.type === 'act') return { type: 'act', action: actionFrom(message.action) };
+    switch (message.type) {
+      case 'ready':
+      case 'leave':
+      case 'start':
+        return { type: message.type };
+      case 'act':
+        return { type: 'act', action: actionFrom(message.action) };
+      case 'sit':
+        if (typeof message.name !== 'string') return null;
+        return { type: 'sit', name: message.name, seat: seatFrom(message.seat) };
+      case 'say': {
+        const phrase = PHRASES.find((other) => other === message.phrase);
+        return phrase ? { type: 'say', phrase } : null;
+      }
+    }
   } catch {
     // Not a message.
   }
@@ -56,13 +145,11 @@ export function clientMessageFrom(text: string): ClientMessage | null {
 
 /** Reads a request for a table, or throws. */
 export function tableRequestFrom(value: unknown): TableRequest {
-  const { settings, people } = objectFrom(value);
-  if (!Array.isArray(people)) throw new Error('No seats for people.');
-  const seats = people.map(seatFrom);
-  if (seats.length === 0 || new Set(seats).size < seats.length) {
-    throw new Error('A table needs one to four different seats for people.');
-  }
-  return { settings: settingsFrom(settings), people: seats };
+  const { settings, name, key } = objectFrom(value);
+  const usable = typeof name === 'string' ? usableName(name) : null;
+  if (usable === null || isNameTaken(usable, [])) throw new Error('This name cannot be used.');
+  if (!isKey(key)) throw new Error('Not a key.');
+  return { settings: settingsFrom(settings), name: usable, key };
 }
 
 /** Builds the action anew, so that nothing else in the message gets through. */

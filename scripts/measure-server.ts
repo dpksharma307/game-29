@@ -2,7 +2,7 @@
  * Plays whole matches on a table server and reports what they used, for the
  * comparison with Cloudflare's free plan in specs/tech-stack.md.
  *
- * ADDRESS=http://localhost:8787 PASSWORD=... MATCHES=3 npm run server:measure
+ * ADDRESS=http://localhost:8787 ORIGIN=http://localhost:5173 MATCHES=3 npm run server:measure
  */
 import { runnerImport } from 'vite';
 import { playOnline } from '../tests/support/online-players.ts';
@@ -14,7 +14,11 @@ const { module } = await runnerImport<typeof import('../src/bots/strategic')>(
   { configFile: false, logLevel: 'error' },
 );
 
-const { ADDRESS = 'http://localhost:8787', PASSWORD = '', MATCHES = '1' } = process.env;
+const {
+  ADDRESS = 'http://localhost:8787',
+  ORIGIN = 'http://localhost:5173',
+  MATCHES = '1',
+} = process.env;
 
 /** Long enough for Cloudflare to take a quiet table out of memory. */
 const SLEEP = 180_000;
@@ -26,7 +30,7 @@ async function measure(match: number) {
   let characters = 0;
   const { table, winner, deals, messagesSent, seconds, reconnections, rejoin } = await playOnline({
     address: ADDRESS,
-    password: PASSWORD,
+    origin: ORIGIN,
     settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: false, matchLength: 6 },
     people: ['south', 'east', 'north', 'west'],
     choose: (actions, view) => {

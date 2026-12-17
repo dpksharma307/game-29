@@ -1,14 +1,28 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Seat } from '../engine/seats';
-import { LiveMatch } from '../match/live';
-import { CLOSE, tableRequestFrom, type TableRequest } from '../match/protocol';
-import { recordFromText, seatFrom, VERSION, type MatchRecord } from '../match/record';
-import { OnlineTable, type Connection } from './table';
+import type { Settings } from '../engine/settings';
+import {
+  CLOSE,
+  isKey,
+  PING,
+  PONG,
+  PROTOCOL,
+  tableRequestFrom,
+  type TableRequest,
+} from '../match/protocol';
+import { recordFromText, VERSION, type MatchRecord } from '../match/record';
+import { Room, type Member } from './room';
+import type { Connection } from './table';
 
 export interface Env {
   readonly TABLES: DurableObjectNamespace<TableObject>;
-  /** Needed to create a table until phase 15. Without it nobody can. */
-  readonly CREATE_PASSWORD?: string;
+  /** The addresses of our game, separated by spaces. Other websites cannot use the server. */
+  readonly ORIGINS: string;
+  /** How often one address may create a table, and connect. */
+  readonly CREATIONS: RateLimit;
+  readonly CONNECTIONS: RateLimit;
+  /** "off" ignores the two limits. Only for tests, where everyone has the same address. */
+  readonly LIMITS?: string;
   /** Shortens every pause by this factor. Only for tests and measurements. */
   readonly SPEED?: string;
 }
@@ -16,40 +30,46 @@ export interface Env {
 /** How long a table is kept after its last move, in milliseconds. */
 const KEPT_FOR = 24 * 60 * 60 * 1000;
 
-/** The name of our messages. A player connects with it and their key as WebSocket protocols. */
-const PROTOCOL = 'game-29';
+/** How long a table is kept if its match is never started. */
+const KEPT_UNSTARTED = 60 * 60 * 1000;
 
 const MAX_REQUEST = 1000;
 
+/** Raise the first part when tables stored before can no longer be read. */
+const STORED_VERSION = `2.${String(VERSION)}`;
+
 /** What is stored about a table besides its steps. */
-interface TableInfo extends Pick<MatchRecord, 'settings' | 'firstDealer'> {
-  readonly version: number;
-  readonly people: readonly Seat[];
-  /** A hash of each person's key, so that the keys themselves are not stored. */
-  readonly keyHashes: Readonly<Partial<Record<Seat, string>>>;
+interface TableInfo {
+  readonly version: string;
+  readonly settings: Settings;
+  readonly members: readonly Member[];
   readonly createdAt: number;
+  /** The current match. Its steps come after those of earlier ones. */
+  readonly match: {
+    readonly firstDealer: Seat;
+    readonly stepsBefore: number;
+    readonly startedAt: number;
+  } | null;
 }
 
 // Cloudflare looks for this name.
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname === '/tables' && request.method === 'POST') return createTable(request, env);
+    const origin = request.headers.get('Origin') ?? '';
     const id = /^\/tables\/([0-9a-f]{64})$/.exec(pathname)?.[1];
-    const table = id && tableWith(id, env);
-    if (!table) return new Response('Not found', { status: 404 });
-    if (request.headers.get('Upgrade') !== 'websocket') {
-      return new Response('This address is for playing', { status: 426 });
-    }
-    return table.fetch(request);
+    if (pathname !== '/tables' && !id) return new Response('Not found', { status: 404 });
+    if (!env.ORIGINS.split(' ').includes(origin)) return new Response('Not allowed', { status: 403 });
+    if (id) return connect(request, id, env);
+    if (request.method !== 'POST') return new Response('Not found', { status: 404 });
+    const response = await createTable(request, env);
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    return response;
   },
 } satisfies ExportedHandler<Env>;
 
 async function createTable(request: Request, env: Env): Promise<Response> {
-  const password = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? '';
-  if (!env.CREATE_PASSWORD || (await hashOf(password)) !== (await hashOf(env.CREATE_PASSWORD))) {
-    return new Response('Not allowed', { status: 401 });
-  }
+  if (!(await isWithin(env.CREATIONS, request, env))) return new Response('Too many', { status: 429 });
   let table: TableRequest;
   try {
     const text = await request.text();
@@ -59,18 +79,60 @@ async function createTable(request: Request, env: Env): Promise<Response> {
     return new Response('Not a table', { status: 400 });
   }
   const id = env.TABLES.newUniqueId();
-  const keys = await env.TABLES.get(id).create(table);
-  return Response.json({ table: id.toString(), keys }, { status: 201 });
+  try {
+    await env.TABLES.get(id).create(table);
+  } catch (error) {
+    if (!isDailyLimit(error)) throw error;
+    return new Response('Daily limit', { status: 503 });
+  }
+  return Response.json({ table: id.toString() }, { status: 201 });
 }
 
-/** The table with this ID, or null if it cannot be one of ours. */
-function tableWith(id: string, env: Env): DurableObjectStub<TableObject> | null {
+async function connect(request: Request, id: string, env: Env): Promise<Response> {
+  if (request.headers.get('Upgrade') !== 'websocket') {
+    return new Response('This address is for playing', { status: 426 });
+  }
+  if (!(await isWithin(env.CONNECTIONS, request, env))) return closed(CLOSE.busy);
+  let table: DurableObjectStub<TableObject>;
   try {
-    return env.TABLES.get(env.TABLES.idFromString(id));
+    table = env.TABLES.get(env.TABLES.idFromString(id));
   } catch {
-    return null;
+    return closed(CLOSE.gone); // It cannot be one of ours.
+  }
+  try {
+    return await table.fetch(request);
+  } catch (error) {
+    if (!isDailyLimit(error)) throw error;
+    return closed(CLOSE.limit);
   }
 }
+
+/** Cloudflare counts roughly, for one minute. We store no addresses. */
+async function isWithin(limit: RateLimit, request: Request, env: Env): Promise<boolean> {
+  if (env.LIMITS === 'off') return true;
+  return (await limit.limit({ key: request.headers.get('CF-Connecting-IP') ?? '' })).success;
+}
+
+/** Cloudflare's errors name the free plan when its allowance for the day is used up. */
+const isDailyLimit = (error: unknown) => /free tier/i.test(String(error));
+
+/**
+ * Accepts a connection only to close it with a reason. A browser does not tell a
+ * page why a connection was refused, but it does tell why one was closed.
+ */
+function closed(code: number): Response {
+  const { 0: client, 1: server } = new WebSocketPair();
+  server.accept();
+  server.close(code);
+  return accepted(client);
+}
+
+const accepted = (webSocket: WebSocket) =>
+  new Response(null, {
+    status: 101,
+    webSocket,
+    headers: { 'Sec-WebSocket-Protocol': PROTOCOL },
+  });
 
 /**
  * Stores one online table and keeps its connections. It may be put to sleep or
@@ -78,83 +140,71 @@ function tableWith(id: string, env: Env): DurableObjectStub<TableObject> | null 
  */
 export class TableObject extends DurableObject<Env> {
   readonly #sql: SqlStorage;
-  #info: TableInfo | null;
-  #table: OnlineTable | null = null;
-  /** How many steps of the match are stored. */
+  #info: TableInfo | null = null;
+  #room: Room | null = null;
+  /** How many steps are stored, of all matches together. */
   #stored = 0;
   readonly #connections = new Map<WebSocket, Connection>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#sql = ctx.storage.sql;
-    this.#info = this.#loadInfo();
+    // Answered without waking the table.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     const sockets = ctx.getWebSockets();
-    if (!this.#info) return;
     try {
-      this.#table = this.#openTable(this.#info, this.#loadRecord(this.#info), sockets.length > 0);
-    } catch {
+      this.#info = this.#loadInfo();
+      if (!this.#info) return;
+      this.#room = this.#openRoom(this.#info, sockets.length > 0);
+    } catch (error) {
+      if (isDailyLimit(error)) throw error;
       // It was stored by an older version, or is damaged. The players are told that it is gone.
       for (const socket of sockets) socket.close(CLOSE.gone);
       return;
     }
-    // Players who were connected while the table slept still have the current state.
-    this.#table.wakeUp(
-      new Map(sockets.map((socket) => [this.#seatOf(socket), this.#connectionOf(socket)])),
+    // Visitors who were connected while the table slept still know how things are.
+    this.#room.wakeUp(
+      new Map(sockets.map((socket) => [this.#keyHashOf(socket), this.#connectionOf(socket)])),
     );
   }
 
-  /** Sets up a new table, and returns the secret key of each person. */
-  async create({ settings, people }: TableRequest): Promise<Partial<Record<Seat, string>>> {
-    const keys = people.map((seat) => [seat, randomKey()] as const);
-    const hashes = await Promise.all(keys.map(async ([seat, key]) => [seat, await hashOf(key)]));
-    const { firstDealer } = new LiveMatch({ people, settings }).record;
+  /** Sets up a new table. Its creator sits South until they choose another seat. */
+  async create({ settings, name, key }: TableRequest): Promise<void> {
     const createdAt = Date.now();
-    this.#info = {
-      version: VERSION,
-      settings,
-      firstDealer,
-      people,
-      keyHashes: Object.fromEntries(hashes) as TableInfo['keyHashes'],
-      createdAt,
-    };
+    const members: Member[] = [{ seat: 'south', name, keyHash: await hashOf(key) }];
     this.#sql.exec('CREATE TABLE info (json TEXT NOT NULL)');
     this.#sql.exec(
       'CREATE TABLE steps (number INTEGER PRIMARY KEY, step TEXT NOT NULL, score TEXT NOT NULL, at INTEGER NOT NULL)',
     );
+    this.#info = { version: STORED_VERSION, settings, members, createdAt, match: null };
     this.#sql.exec('INSERT INTO info (json) VALUES (?)', JSON.stringify(this.#info));
-    await this.ctx.storage.setAlarm(createdAt + KEPT_FOR);
-    this.#table = this.#openTable(this.#info, this.#loadRecord(this.#info), false);
-    return Object.fromEntries(keys);
+    await this.ctx.storage.setAlarm(createdAt + KEPT_UNSTARTED);
+    this.#room = this.#openRoom(this.#info, false);
   }
 
-  /** Connects a player. The key alone decides the seat. */
+  /** Connects a visitor. The key alone decides whose seat they get, if any. */
   override async fetch(request: Request): Promise<Response> {
     const [protocol, key, ...rest] = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
       .split(',')
       .map((part) => part.trim());
-    const hash = await hashOf(key ?? '');
-    const seat = this.#info?.people.find((person) => this.#info?.keyHashes[person] === hash);
-    // A wrong key and a table that does not exist look the same.
-    if (!seat || !this.#table || protocol !== PROTOCOL || rest.length > 0) {
-      return new Response('Not found', { status: 404 });
+    if (protocol !== PROTOCOL || !isKey(key) || rest.length > 0) {
+      return new Response('Not a key', { status: 400 });
     }
+    const keyHash = await hashOf(key);
+    if (!this.#room) return closed(CLOSE.gone);
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server, [seat]);
-    this.#table.connect(seat, this.#connectionOf(server));
-    return new Response(null, {
-      status: 101,
-      webSocket: client,
-      headers: { 'Sec-WebSocket-Protocol': PROTOCOL },
-    });
+    this.ctx.acceptWebSocket(server, [keyHash]);
+    this.#room.connect(keyHash, this.#connectionOf(server));
+    return accepted(client);
   }
 
   override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
     if (typeof message !== 'string') return;
-    this.#table?.receive(this.#seatOf(socket), this.#connectionOf(socket), message);
+    this.#room?.receive(this.#keyHashOf(socket), this.#connectionOf(socket), message);
   }
 
   override webSocketClose(socket: WebSocket): void {
-    this.#table?.disconnect(this.#seatOf(socket), this.#connectionOf(socket));
+    this.#room?.disconnect(this.#keyHashOf(socket), this.#connectionOf(socket));
     this.#connections.delete(socket);
   }
 
@@ -162,73 +212,113 @@ export class TableObject extends DurableObject<Env> {
     this.webSocketClose(socket);
   }
 
-  /** Deletes the table 24 hours after its last move. */
+  /** Deletes the table 24 hours after its last move, or an hour after nobody started it. */
   override async alarm(): Promise<void> {
     if (!this.#info) return;
+    const { createdAt, match } = this.#info;
     const [last] = this.#sql
       .exec<{ at: number }>('SELECT at FROM steps ORDER BY number DESC LIMIT 1')
       .toArray();
-    const end = (last?.at ?? this.#info.createdAt) + KEPT_FOR;
+    const end = match
+      ? Math.max(match.startedAt, last?.at ?? 0) + KEPT_FOR
+      : createdAt + KEPT_UNSTARTED;
     if (end > Date.now()) {
       await this.ctx.storage.setAlarm(end);
       return;
     }
     this.#info = null;
-    this.#table = null;
+    this.#room = null;
     for (const socket of this.ctx.getWebSockets()) socket.close(CLOSE.gone);
     await this.ctx.storage.deleteAll();
   }
 
-  #openTable(info: TableInfo, record: MatchRecord, alreadyShown: boolean): OnlineTable {
-    this.#stored = record.steps.length;
-    return new OnlineTable({
-      people: info.people,
-      record,
+  #openRoom(info: TableInfo, alreadyShown: boolean): Room {
+    const { settings, members, match } = info;
+    return new Room({
+      settings,
+      members,
       alreadyShown,
-      save: this.#save,
+      ...(match && { record: this.#loadRecord(settings, match) }),
+      saveMembers: (changed) => {
+        this.#saveInfo({ members: changed });
+      },
+      beginMatch: ({ firstDealer }) => {
+        this.#saveInfo({
+          match: { firstDealer, stepsBefore: this.#stored, startedAt: Date.now() },
+        });
+      },
+      saveMatch: this.#saveSteps,
       speed: Number(this.env.SPEED ?? 1),
     });
   }
 
+  #saveInfo(changes: Partial<TableInfo>): void {
+    if (!this.#info) return;
+    const info = { ...this.#info, ...changes };
+    this.#write('UPDATE info SET json = ?', JSON.stringify(info));
+    this.#info = info;
+  }
+
   /** Stores the steps that are new, one row each. */
-  #save = ({ steps, gamePoints }: MatchRecord): void => {
-    for (const step of steps.slice(this.#stored)) {
-      this.#sql.exec(
+  #saveSteps = ({ steps, gamePoints }: MatchRecord): void => {
+    const before = this.#info?.match?.stepsBefore ?? 0;
+    for (const step of steps.slice(this.#stored - before)) {
+      this.#write(
         'INSERT INTO steps (number, step, score, at) VALUES (?, ?, ?, ?)',
-        ++this.#stored,
+        this.#stored + 1,
         JSON.stringify(step),
         JSON.stringify(gamePoints),
         Date.now(),
       );
+      this.#stored++;
     }
   };
+
+  /** Writes, or tells everyone that the server has reached its limit for the day. */
+  #write(query: string, ...values: SqlStorageValue[]): void {
+    try {
+      this.#sql.exec(query, ...values);
+    } catch (error) {
+      if (isDailyLimit(error)) {
+        for (const socket of this.ctx.getWebSockets()) socket.close(CLOSE.limit);
+      }
+      throw error;
+    }
+  }
 
   #loadInfo(): TableInfo | null {
     const exists = this.#sql.exec("SELECT 1 FROM sqlite_master WHERE name = 'info'").toArray();
     if (exists.length === 0) return null;
     const { json } = this.#sql.exec<{ json: string }>('SELECT json FROM info').one();
-    return JSON.parse(json) as TableInfo;
+    const info = JSON.parse(json) as TableInfo;
+    if (info.version !== STORED_VERSION) throw new Error('It was stored by another version.');
+    const last = this.#sql.exec<{ count: number }>('SELECT count(*) AS count FROM steps').one();
+    this.#stored = last.count;
+    return info;
   }
 
   /** The stored match, or an error if it cannot be read. */
-  #loadRecord({ version, settings, firstDealer }: TableInfo): MatchRecord {
+  #loadRecord(settings: Settings, match: NonNullable<TableInfo['match']>): MatchRecord {
     const rows = this.#sql
-      .exec<{ step: string; score: string }>('SELECT step, score FROM steps ORDER BY number')
+      .exec<{ step: string; score: string }>(
+        'SELECT step, score FROM steps WHERE number > ? ORDER BY number',
+        match.stepsBefore,
+      )
       .toArray();
     const score = rows.at(-1)?.score ?? '{"south-north":0,"east-west":0}';
     return recordFromText(
       JSON.stringify({
-        version,
+        version: VERSION,
         settings,
-        firstDealer,
+        firstDealer: match.firstDealer,
         steps: rows.map(({ step }) => JSON.parse(step) as unknown),
         gamePoints: JSON.parse(score) as unknown,
       }),
     );
   }
 
-  #seatOf(socket: WebSocket): Seat {
-    return seatFrom(this.ctx.getTags(socket)[0]);
+  #keyHashOf(socket: WebSocket): string {
+    return this.ctx.getTags(socket)[0] ?? '';
   }
 
   /** The same object for a socket each time, because the table compares them. */
@@ -250,11 +340,7 @@ export class TableObject extends DurableObject<Env> {
   }
 }
 
-/** 256 random bits, as text. */
-const randomKey = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
-
 const hashOf = async (text: string) =>
-  toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
-
-const toHex = (bytes: Uint8Array) =>
-  [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');

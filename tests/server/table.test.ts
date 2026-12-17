@@ -3,7 +3,7 @@ import type { Action } from '../../src/engine/actions';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import { viewFor } from '../../src/engine/view';
 import { PAIR_WAIT } from '../../src/match/live';
-import { CLOSE, type ServerMessage } from '../../src/match/protocol';
+import { CLOSE, clientMessageFrom, type ServerMessage } from '../../src/match/protocol';
 import { recordFromText, recordToText, type MatchRecord } from '../../src/match/record';
 import { OnlineTable, RESULT_TIME, type Connection } from '../../src/server/table';
 import { Follower } from '../support/follower';
@@ -47,6 +47,12 @@ class TestPlayer implements Connection {
 }
 
 const actText = (action: Action) => JSON.stringify({ type: 'act', action });
+
+/** Passes on what a player wrote, as the room does. */
+function receive(table: OnlineTable, seat: Seat, text: string) {
+  const message = clientMessageFrom(text);
+  if (message?.type === 'act' || message?.type === 'ready') table.receive(seat, message);
+}
 const READY = '{"type":"ready"}';
 
 function openTable(people: readonly Seat[], options: Partial<ConstructorParameters<typeof OnlineTable>[0]> = {}) {
@@ -122,7 +128,7 @@ function playMatch(people: readonly Seat[], seed: number, interrupt: boolean) {
     const player = actor && players.get(actor);
     if (player && randomly(random)) {
       const before = messages;
-      table.receive(actor, player, actText(pick(states.get(actor)?.snapshot.actions ?? [], random)));
+      receive(table, actor, actText(pick(states.get(actor)?.snapshot.actions ?? [], random)));
       expect(messages).toBeGreaterThan(before);
     } else {
       vi.advanceTimersByTime(400);
@@ -160,9 +166,9 @@ function watch(
   vi.advanceTimersByTime(1000);
   disturb(table, players);
   // The leader tries too early, and then in time.
-  table.receive(leader, player(leader), actText(lead));
+  receive(table, leader, actText(lead));
   vi.advanceTimersByTime(PAIR_WAIT);
-  table.receive(leader, player(leader), actText(lead));
+  receive(table, leader, actText(lead));
   vi.advanceTimersByTime(10_000);
   const seen = watchers.map((seat) =>
     player(seat).received.map(({ at, text }) => ({ at: at - start, text })),
@@ -194,7 +200,7 @@ test('PAIR-7, PAIR-9: the others are sent the same at the same times, with or wi
       const player = players.get(holder);
       if (!player) throw new Error('No holder');
       const before = player.received.length;
-      table.receive(holder, player, actText({ type: 'decline-pair' }));
+      receive(table, holder, actText({ type: 'decline-pair' }));
       // Only the holder sees the two buttons go.
       expect(player.received.length).toBe(before + 1);
     });
@@ -210,7 +216,7 @@ function playToResult({ table, players }: ReturnType<typeof openTable>) {
     const state = first?.state.snapshot;
     if (state?.view.deal?.stage.name === 'finished' && !state.trickWinner) return;
     const action = entry?.[1].state.snapshot.actions[0];
-    if (entry && action) table.receive(entry[0], entry[1], actText(action));
+    if (entry && action) receive(table, entry[0], actText(action));
     else vi.advanceTimersByTime(100);
   }
   throw new Error('The deal does not end');
@@ -221,10 +227,10 @@ test('the next deal starts when everyone connected is ready, or after 15 seconds
   const { table, player } = open;
   const stage = () => player('south').state.snapshot.view.deal?.stage.name;
   playToResult(open);
-  table.receive('south', player('south'), READY);
-  table.receive('south', player('south'), READY);
+  receive(table, 'south', READY);
+  receive(table, 'south', READY);
   expect(player('east').state.ready).toEqual(['south']);
-  table.receive('east', player('east'), READY);
+  receive(table, 'east', READY);
   expect(stage()).toBe('finished');
   // North was the only one still reading, and leaves.
   table.disconnect('north', player('north'));
@@ -239,28 +245,23 @@ test('the next deal starts when everyone connected is ready, or after 15 seconds
   expect(stage()).toBe('auction');
 });
 
-test('the first deal waits for everyone, and an empty table stands still without a timer', () => {
+test('an empty table stands still without a timer, and one player is enough to go on', () => {
   const table = new OnlineTable({ people: ['south', 'north'], save: () => undefined, random: seededSource(1) });
-  const south = new TestPlayer();
-  const north = new TestPlayer();
-  table.connect('south', south);
-  vi.advanceTimersByTime(60_000);
-  expect(south.state.snapshot.view.deal).toBeNull();
   expect(vi.getTimerCount()).toBe(0);
-  table.connect('north', north);
+  expect(table.record.steps).toEqual([]);
+  const south = new TestPlayer();
+  table.connect('south', south);
   vi.advanceTimersByTime(1);
   expect(south.state.snapshot.view.deal).not.toBeNull();
 
   table.disconnect('south', south);
-  table.disconnect('north', north);
   expect(vi.getTimerCount()).toBe(0);
   const steps = table.record.steps.length;
   vi.advanceTimersByTime(600_000);
   expect(table.record.steps.length).toBe(steps);
-  // One of them is enough to go on.
-  const back = new TestPlayer();
-  table.connect('north', back);
-  expect(back.state.snapshot.view.deal).not.toBeNull();
+  const north = new TestPlayer();
+  table.connect('north', north);
+  expect(north.state.snapshot.view.deal).not.toBeNull();
 });
 
 test('who connects again gets the same as before, and the old connection is closed', () => {
@@ -273,10 +274,10 @@ test('who connects again gets the same as before, and the old connection is clos
     expect(again.state).toEqual(before);
     expect(player(seat).closed).toBe(CLOSE.replaced);
     // The old one no longer counts, also when its end is noticed later.
-    const steps = table.record.steps.length;
-    table.receive(seat, player(seat), actText({ type: 'pass' }));
+    const { length } = again.received;
     table.disconnect(seat, player(seat));
-    expect(table.record.steps.length).toBe(steps);
+    expect(again.received.length).toBe(length);
+    table.connect(seat, again);
   }
 });
 
@@ -287,12 +288,12 @@ test('a player cannot act for another seat, or out of turn', () => {
   if (!actor) throw new Error('Nobody can act');
   const steps = table.record.steps.length;
   for (const seat of SEATS.filter((other) => other !== actor)) {
-    table.receive(seat, player(seat), actText({ type: 'pass' }));
-    table.receive(seat, player(seat), JSON.stringify({ type: 'act', seat: actor, action: { type: 'pass' } }));
-    table.receive(seat, player(seat), JSON.stringify({ type: 'act', action: { type: 'pass', seat: actor } }));
+    receive(table, seat, actText({ type: 'pass' }));
+    receive(table, seat, JSON.stringify({ type: 'act', seat: actor, action: { type: 'pass' } }));
+    receive(table, seat, JSON.stringify({ type: 'act', action: { type: 'pass', seat: actor } }));
   }
   expect(table.record.steps.length).toBe(steps);
-  table.receive(actor, player(actor), actText({ type: 'pass' }));
+  receive(table, actor, actText({ type: 'pass' }));
   expect(table.record.steps.length).toBe(steps + 1);
 });
 
@@ -301,7 +302,7 @@ test('an illegal action is explained only to who tried it, and changes nothing',
   vi.advanceTimersByTime(10);
   const actor = SEATS.find((seat) => player(seat).state.snapshot.actions.length > 0) ?? 'south';
   const counts = SEATS.map((seat) => player(seat).received.length);
-  table.receive(actor, player(actor), actText({ type: 'bid', bid: 40 }));
+  receive(table, actor, actText({ type: 'bid', bid: 40 }));
   expect(JSON.parse(player(actor).received.at(-1)?.text ?? '')).toEqual({
     type: 'refused',
     refusal: { id: 'MSG-6', highestBid: 28 },
@@ -335,32 +336,22 @@ test('nonsense never changes or stops a table, at any moment of a deal', () => {
       player(seat).state.snapshot.actions.some((action) => action.type === 'decline-pair'),
     );
     if (!offered) {
-      for (const [seat, sender] of players) {
+      for (const seat of players.keys()) {
         const text = NONSENSE[(steps + SEATS.indexOf(seat)) % NONSENSE.length] ?? '';
-        table.receive(seat, sender, text);
+        receive(table, seat, text);
       }
       // A card that is not in the hand, and trump asked for at any time.
       const other = state.view.seat === 'south' ? player('west').state.snapshot.hand[0] : undefined;
-      if (other) table.receive('south', player('south'), actText({ type: 'play', card: other }));
+      if (other) receive(table, 'south', actText({ type: 'play', card: other }));
       expect(table.record.steps.length).toBe(before);
     }
     const entry = [...players].find(([, sender]) => sender.state.snapshot.actions.length > 0);
     const action = entry?.[1].state.snapshot.actions[0];
-    if (entry && action) table.receive(entry[0], entry[1], actText(action));
+    if (entry && action) receive(table, entry[0], actText(action));
     vi.advanceTimersByTime(1000);
   }
   expect(kinds).toEqual(
     new Set(['auction false', 'choosing-trump false', 'playing false', 'playing true']),
   );
   expect([...players.values()].map((sender) => sender.closed)).toEqual([null, null, null, null]);
-});
-
-test('a flood of messages closes only its own connection', () => {
-  const { table, player } = openTable(SEATS);
-  vi.advanceTimersByTime(10);
-  for (let count = 0; count < 100; count++) table.receive('east', player('east'), 'x');
-  expect(SEATS.map((seat) => player(seat).closed)).toEqual([null, CLOSE.tooMany, null, null]);
-  const again = new TestPlayer();
-  table.connect('east', again);
-  expect(again.state.snapshot.view.seat).toBe('east');
 });
