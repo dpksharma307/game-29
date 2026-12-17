@@ -8,6 +8,8 @@ Find out whether friends can talk to each other inside the game, on the phones t
 
 The published game does not change, and no rule of play does.
 
+**Result, 2026-12-17:** the user reported that voice worked on both phones and that the friends liked it. It stays, and phase 20 makes the full version. Which phones and networks were used is not recorded yet.
+
 ## Settled first
 
 **How do the devices reach each other?** Directly (**decided 2026-12-17**). Voice was first planned through a relay, but no free one fits:

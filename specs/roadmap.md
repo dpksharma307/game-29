@@ -29,6 +29,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 17. Online release | Tested with friends and family, and published | [x] |
 | 18. Double and redouble | A house rule that raises the stakes of a deal | [x] |
 | 19. Voice trial | Friends can talk at an online table, on the preview only | [ ] |
+| 20. Voice | Talking at online tables in the published game | [ ] |
 
 ## Phases
 
@@ -212,6 +213,16 @@ The devices connect directly, because no free relay fits (**decided 2026-12-17**
 See `specs/features/19-voice-trial/`.
 
 **Accept when:** friends have played a match while talking, on an iPhone and an Android phone, and we know whether it is worth keeping.
+
+### 20. Voice
+
+- Talking in the published game, with mute in one press.
+- See who is speaking, and silence one person for yourself.
+- Say clearly when a phone has stopped the microphone.
+
+See `specs/features/20-voice/`.
+
+**Accept when:** friends have talked through a whole match, on an iPhone and an Android phone, and it is published.
 
 ## Later
 
