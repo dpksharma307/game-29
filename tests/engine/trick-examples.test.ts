@@ -29,3 +29,20 @@ test.each<[string, Trump, 'hidden' | 'revealed', string[], Seat, number]>([
   expect(result.events).toContainEqual({ type: 'trick-won', seat: winner, points });
   expect(playingOf(result.state).turn).toBe(winner);
 });
+
+test('TRICK-6: when hidden trump is led, its highest card wins, whoever asks and in any order', () => {
+  const hands = { south: 'J♣ 7♦', east: 'K♥ 8♦', north: '7♠ 9♦', west: '8♣ 10♦' };
+  for (const asker of ['east', 'north'] as const) {
+    const moves = ['south J♣', 'east K♥', 'north 7♠', 'west 8♣'].flatMap((text) =>
+      text.startsWith(asker) ? [`${asker} ask`, text] : [text],
+    );
+    expect(playingOf(move(position({ trump: '♣', hands }), ...moves)).tricks[0]?.winner).toBe('south');
+  }
+  // The same J has no power when it is discarded on another suit.
+  const discarded = position({
+    trump: '♣',
+    hands: { south: '7♠ 7♦', east: 'J♣ 8♦', north: '8♣ 9♦', west: 'A♠ 10♦' },
+  });
+  const after = move(discarded, 'south 7♠', 'east J♣', 'north ask', 'north 8♣', 'west A♠');
+  expect(playingOf(after).tricks[0]?.winner).toBe('north');
+});
