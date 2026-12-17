@@ -165,7 +165,7 @@ The first step towards online tables. See `specs/features/13-any-seat/`.
 
 ### 15. Friends' tables
 
-**Decide first:** how "first to 3" changes MATCH-2, MATCH-3, SCORE-6 and the sixes.
+**Decided 2026-12-17:** in a match to 3, the first team at +3 wins and a team at -3 loses. Friends try it on a separate preview page. See `specs/features/15-friends-tables/`.
 
 - Choose between the computer and friends on the start screen.
 - Create a table, share its link, enter a name, choose a seat and start. Bots fill the empty seats.
