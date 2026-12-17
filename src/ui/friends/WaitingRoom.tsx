@@ -99,7 +99,7 @@ export function WaitingRoom(props: WaitingRoomProps) {
               Waiting for <bdi>{hostName}</bdi> to start.
             </>
           )}
-          {away.length > 0 && ' The match waits for whoever is away.'}
+          {away.length > 0 && ' Whoever stays away for 60 seconds is replaced by a bot until they return.'}
         </p>
       )}
       {own && you === host && (
