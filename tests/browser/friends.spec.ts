@@ -1,9 +1,14 @@
 import { expect, test, type WebSocketRoute } from '@playwright/test';
-import { createTable, HOME, isOver, join, newFriend, playTogether } from './friends-support';
+import { choices, createTable, HOME, isOver, join, newFriend, playTogether } from './friends-support';
 import { breaches, overflow, overlaps } from './support';
 
 /** As wide and as long as names can be. */
 const NAMES = ['Asha', 'Wwwwwwwwwwww', 'Mmmm Mmmmmmm', 'Dev'];
+
+// Otherwise the report of a failed test can show a page of an earlier one.
+test.afterEach(async ({ browser }) => {
+  for (const context of browser.contexts()) await context.close();
+});
 
 test('four friends finish a match to 3 from one shared link', async ({ browser }, { project }) => {
   test.setTimeout(300_000);
@@ -202,19 +207,19 @@ test('a lost connection is shown to everyone, and comes back by itself', async (
 
   await asha.page.getByRole('button', { name: /^Start/ }).click();
   const seat = asha.page.getByRole('listitem').filter({ hasText: 'Ben, North' });
-  const pass = ben.page.getByRole('button', { name: 'Pass' });
-  const isBensTurn = async () => (await pass.isVisible());
-  await playTogether([asha], isBensTurn);
+  // Not always a bid: if all others pass, the dealer has to take it and choose trump.
+  const move = choices(ben.page).first();
+  await playTogether([asha], () => move.isVisible());
   await cut();
   await expect(isLost).toBeVisible();
   await expect(seat).toContainText('Away');
   // Nothing is offered that could not be sent.
-  await expect(pass).toHaveCount(0);
+  await expect(move).toHaveCount(0);
   isCut = false;
-  await expect(pass).toBeVisible();
+  await expect(move).toBeVisible();
   await expect(seat).not.toContainText('Away');
-  await pass.click();
-  await expect(asha.page.getByRole('log', { name: 'What has happened' })).toContainText('Ben passes.');
+  await move.click();
+  await expect(asha.page.getByRole('log', { name: 'What has happened' })).toContainText('Ben ');
 });
 
 test('a second window takes over the seat', async ({ browser }) => {
@@ -290,7 +295,7 @@ test('playing with the computer needs no server', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Card table' })).toBeVisible();
 
   // A match against the computer waits while its player looks at a friends' table.
-  await page.getByRole('button', { name: 'Pass' }).waitFor();
+  await choices(page).first().waitFor();
   const hand = await page.getByRole('group', { name: 'Your hand' }).innerText();
   await page.getByRole('button', { name: 'Rules' }).click();
   await page.getByRole('button', { name: 'Play with friends' }).click();

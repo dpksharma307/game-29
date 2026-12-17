@@ -38,7 +38,7 @@ export async function join({ page, name }: Friend, link: string, seat: string) {
 }
 
 /** What a player can press now, apart from panels and buttons that wait. */
-const choices = (page: Page) =>
+export const choices = (page: Page) =>
   page
     .locator('[aria-label="Your move"] button:not([aria-disabled="true"]):not([data-dimmed="true"])')
     .filter({ hasNotText: /Ready|Play again|Leave table/ });
