@@ -31,7 +31,7 @@ function Sixes({ team, gamePoints }: { team: Team; gamePoints: number }) {
 }
 
 /** The match score and the facts of the current deal. */
-export function Scoreboard({ view }: { view: SeatView }) {
+export function Scoreboard({ view, revealing }: { view: SeatView; revealing: boolean }) {
   const stage = view.deal?.stage;
   const inPlay = stage?.name === 'playing' || stage?.name === 'finished' ? stage : null;
 
@@ -45,7 +45,8 @@ export function Scoreboard({ view }: { view: SeatView }) {
   let trump = 'None yet';
   if (inPlay) {
     const known = inPlay.trump && trumpText(inPlay.trump);
-    if (inPlay.trumpRevealed) trump = `${known ?? ''} revealed`;
+    if (revealing) trump = 'Revealing…';
+    else if (inPlay.trumpRevealed) trump = `${known ?? ''} revealed`;
     else trump = known ? `${known} (secret)` : 'Hidden';
   }
 

@@ -21,6 +21,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 9. Settings, help and saving | House rules, clear explanations, resume after reload | [x] |
 | 10. Polish | Good on phones, by keyboard and with a screen reader | [x] |
 | 11. Release | The finished game at a web address or on your own machine | [x] |
+| 12. Trump reveal | A coin flip that reveals trump | [ ] |
 
 ## Phases
 
@@ -133,6 +134,14 @@ Added 2026-12-16, after the MVP was built.
 - Build and publish, then play a match on a real phone.
 
 **Accept when:** every item under "How we will know it works" in mission.md passes.
+
+### 12. Trump reveal
+
+Added 2026-12-16, after the release.
+
+- Flip a coin over the table when a player asks for trump, and land it on the suit or Joker.
+
+**Accept when:** everyone sees the reveal before play goes on, and nothing on the screen gives it away first.
 
 ## Later
 

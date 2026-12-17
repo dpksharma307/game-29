@@ -12,10 +12,11 @@ import { LastTrick } from './LastTrick';
 import { messageText } from './messages';
 import { promptFor } from './prompt';
 import { Panel } from './Panel';
+import { Reveal } from './Reveal';
 import { Rules } from './Rules';
 import { Scoreboard } from './Scoreboard';
 import styles from './Table.module.css';
-import { eventText } from './text';
+import { askingText, eventText } from './text';
 
 interface SeatLabel {
   seat: Seat;
@@ -39,7 +40,7 @@ interface TableProps {
 }
 
 export function Table({ session, isSaving, onLeave }: TableProps) {
-  const { view, hand, actions, trick, trickWinner, lastTrick, events, dealEvents } = useSyncExternalStore(
+  const { view, hand, actions, trick, trickWinner, reveal, lastTrick, events, dealEvents } = useSyncExternalStore(
     session.subscribe,
     session.getSnapshot,
   );
@@ -80,7 +81,7 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>29</h1>
-      <Scoreboard view={view} />
+      <Scoreboard view={view} revealing={reveal !== null} />
 
       <div className={styles.table}>
         <ul role="list" className={styles.seats} aria-label="Card table">
@@ -113,6 +114,7 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
             ))}
           </div>
         </div>
+        {reveal && <Reveal trump={reveal.trump} seat={reveal.seat} />}
         <Panel title="Rules" corner="left" onOpen={pause} onClose={resume}>
           <Rules settings={view.settings} saving={isSaving()} onLeave={onLeave} />
         </Panel>
@@ -129,7 +131,7 @@ export function Table({ session, isSaving, onLeave }: TableProps) {
             {message}
           </p>
         ) : (
-          <p>{events.map(eventText).join(' ')}</p>
+          <p>{reveal ? askingText(reveal.seat) : events.map(eventText).join(' ')}</p>
         )}
       </div>
       <Announcer dealEvents={dealEvents} prompt={result ? null : promptFor(view, actions)} />

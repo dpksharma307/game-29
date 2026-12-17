@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { DECK } from '../../src/engine/cards';
-import { GameSession, type Snapshot } from '../../src/match/session';
+import { GameSession, REVEAL_PAUSE, type Snapshot } from '../../src/match/session';
 import { pick } from '../support/random-play';
 import { seededSource } from '../support/seeded';
 
@@ -117,4 +117,34 @@ test('a stopped session goes on where it was, and no bot acts in between', () =>
     vi.advanceTimersToNextTimer();
   }
   expect(session.getSnapshot().view.deal).not.toBeNull();
+});
+
+test('REVEAL-2: the game waits while trump is revealed, whoever asked', () => {
+  const askers = new Set<string>();
+  for (let seed = 1; seed <= 10; seed++) {
+    const random = seededSource(seed);
+    const session = new GameSession({ random: seededSource(seed) });
+    session.start();
+    for (let steps = 0; steps < 2000; steps++) {
+      const { actions, reveal, view, trickWinner } = session.getSnapshot();
+      if (reveal) {
+        const before = session.getSnapshot();
+        expect(actions).toEqual([]);
+        expect(view.deal?.stage).toMatchObject({ trump: reveal.trump, trumpRevealed: true });
+        vi.advanceTimersByTime(REVEAL_PAUSE - 1);
+        expect(session.getSnapshot()).toBe(before);
+        vi.advanceTimersByTime(1);
+        expect(session.getSnapshot().reveal).toBeNull();
+        askers.add(reveal.seat);
+      } else if (actions.length > 0) {
+        const ask = actions.find((action) => action.type === 'ask-for-trump');
+        expect(session.act(ask ?? pick(actions, random))).toBeNull();
+      } else if (view.deal?.stage.name === 'finished' && !trickWinner) {
+        if (view.matchWinner) break;
+        session.startDeal();
+      } else vi.advanceTimersToNextTimer();
+    }
+    session.stop();
+  }
+  expect([...askers].sort()).toEqual(['east', 'north', 'south', 'west']);
 });

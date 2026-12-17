@@ -14,6 +14,10 @@ import type { Saves } from './saves';
 export const BOT_PAUSE = 700;
 /** How long a finished trick stays on the table. */
 export const TRICK_PAUSE = 1500;
+/** How long everyone waits while trump is revealed. The coin in Reveal.module.css lands within it. */
+export const REVEAL_PAUSE = 2800;
+
+export type TrumpRevealed = Extract<GameEvent, { type: 'trump-revealed' }>;
 
 /** Everything the screen shows. It holds only what South may know. */
 export interface Snapshot {
@@ -26,6 +30,8 @@ export interface Snapshot {
   readonly trick: readonly PlayedCard[];
   /** Set while a finished trick is still on the table. */
   readonly trickWinner: Seat | null;
+  /** Set while trump is being revealed. Nobody can act until it is over. */
+  readonly reveal: TrumpRevealed | null;
   /** The last finished trick of the match. A new deal does not clear it (LOOK-1). */
   readonly lastTrick: Trick | null;
   /** The latest things that happened. */
@@ -63,7 +69,8 @@ export function openSavedMatch(saves: Saves): { session: GameSession | null; dam
 export class GameSession {
   readonly #runner: MatchRunner;
   readonly #listeners = new Set<() => void>();
-  #showingTrick = false;
+  /** What the table is being held for, so that everyone can see it. */
+  #showing: 'trick' | 'reveal' | null = null;
   #snapshot: Snapshot;
   /** The next step, kept so that it can resume after a stop. */
   #next: { run: () => void; delay: number } | null;
@@ -82,11 +89,9 @@ export class GameSession {
     const stage = this.#runner.view(HUMAN).deal?.stage.name;
     if (!stage) {
       this.#next = { run: this.startDeal, delay: 0 };
-    } else if (stage === 'playing' && endsTrick(this.#runner.lastEvents)) {
-      this.#showingTrick = true;
-      this.#next = { run: this.#clearTrick, delay: TRICK_PAUSE };
     } else {
-      this.#next = { run: this.#continue, delay: 0 };
+      this.#showing = stage === 'playing' ? toShow(this.#runner.lastEvents) : null;
+      this.#next = { run: this.#endShowing, delay: this.#showing ? PAUSES[this.#showing] : 0 };
     }
     this.#snapshot = this.#look();
   }
@@ -136,17 +141,17 @@ export class GameSession {
   /** Saves, then shows what the last action led to. */
   #after(events: readonly GameEvent[]): void {
     this.#save();
-    if (endsTrick(events)) {
-      this.#showingTrick = true;
+    this.#showing = toShow(events);
+    if (this.#showing) {
       this.#publish();
-      this.#schedule(this.#clearTrick, TRICK_PAUSE);
+      this.#schedule(this.#endShowing, PAUSES[this.#showing]);
     } else {
       this.#continue();
     }
   }
 
-  #clearTrick = () => {
-    this.#showingTrick = false;
+  #endShowing = () => {
+    this.#showing = null;
     this.#continue();
   };
 
@@ -178,13 +183,14 @@ export class GameSession {
     const view = this.#runner.view(HUMAN);
     const stage = view.deal?.stage;
     const { lastTrick, lastEvents, dealEvents } = this.#runner;
-    const shown = this.#showingTrick ? lastTrick : null;
+    const shown = this.#showing === 'trick' ? lastTrick : null;
     return {
       view,
       hand: sortHand(view.deal?.hand ?? []),
-      actions: this.#showingTrick ? [] : this.#runner.legalActions(HUMAN),
+      actions: this.#showing ? [] : this.#runner.legalActions(HUMAN),
       trick: shown?.cards ?? (stage?.name === 'playing' ? stage.trick : []),
       trickWinner: shown?.winner ?? null,
+      reveal: this.#showing === 'reveal' ? (lastEvents.find(isReveal) ?? null) : null,
       lastTrick,
       events: lastEvents,
       dealEvents,
@@ -192,8 +198,14 @@ export class GameSession {
   }
 }
 
-const endsTrick = (events: readonly GameEvent[]) =>
-  events.some((event) => event.type === 'trick-won');
+const PAUSES = { trick: TRICK_PAUSE, reveal: REVEAL_PAUSE };
+
+const isReveal = (event: GameEvent): event is TrumpRevealed => event.type === 'trump-revealed';
+
+function toShow(events: readonly GameEvent[]): 'trick' | 'reveal' | null {
+  if (events.some(isReveal)) return 'reveal';
+  return events.some((event) => event.type === 'trick-won') ? 'trick' : null;
+}
 
 /** By suit, then from high to low. */
 function sortHand(hand: readonly Card[]): Card[] {

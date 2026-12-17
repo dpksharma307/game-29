@@ -102,6 +102,13 @@ export function spokenText(event: GameEvent): string {
   }
 }
 
+/** The news line while the coin is in the air. It must not name trump yet. */
+export const askingText = (seat: Seat): string => `${says(seat, 'ask')} for trump…`;
+
+/** What the coin shows. The bidder chose it earlier, so it does not say that chance did. */
+export const revealText = (trump: Trump): string =>
+  trump === 'joker' ? 'Joker: no suit is trump' : `Trump is ${SUIT_NAMES[trump]}`;
+
 /** Explains how a finished deal was scored. */
 export function resultText(settings: Settings, stage: FinishedView): string {
   if (stage.outcome === 'cancelled') {

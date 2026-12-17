@@ -2,6 +2,10 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 12: Trump reveal
+
+- When a player asks for trump, a coin flips over the table and lands on the suit or Joker.
+
 ## Rule changes: minimum bid and leading trump
 
 - The minimum bid is now 16 or 17, instead of 15 or 16. The dealer's forced bid and the lowest target after a pair follow it.
