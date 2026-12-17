@@ -26,7 +26,7 @@ export const LAST_RETRY = 10_000;
 export const PHRASE_SHOWN = 4000;
 
 /** Why a table cannot be used. */
-export type Trouble = Exclude<keyof typeof CLOSE, 'tooMany'> | 'unreachable';
+export type Trouble = Exclude<keyof typeof CLOSE, 'tooMany' | 'silent'> | 'unreachable';
 
 /** A ready-made message that is being shown. */
 export interface Said {
@@ -48,6 +48,10 @@ export interface OnlineState {
   readonly refusal: Refusal | null;
   readonly problem: SeatProblem | null;
   readonly said: readonly Said[];
+  /** Whose turn is limited, and when it ends by this device's clock (TIME-1). */
+  readonly clock: { readonly seat: Seat; readonly endsAt: number } | null;
+  /** A bot has just played this player's turn, because their time was up (TIME-2). */
+  readonly isTimeUp: boolean;
 }
 
 /** The part of a browser's WebSocket that is needed. */
@@ -64,6 +68,8 @@ interface OnlineOptions {
   /** This person's secret at the table. */
   key: string;
   openSocket?: (url: string, protocols: string[]) => Socket;
+  /** Whether nobody can see the page now. */
+  isHidden?: () => boolean;
 }
 
 const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
@@ -85,12 +91,15 @@ export class OnlineSession {
     refusal: null,
     problem: null,
     said: [],
+    clock: null,
+    isTimeUp: false,
   };
   #socket: Socket | null = null;
   #failures = 0;
   #spoken = 0;
   /** Either the next attempt to connect, or the next test of the connection. */
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #awaitsPong = false;
 
   constructor(options: OnlineOptions) {
     this.#options = options;
@@ -139,12 +148,18 @@ export class OnlineSession {
 
   /** Why the action is illegal comes later, with the state. */
   act(action: Action): void {
-    this.#set({ refusal: null });
+    this.#set({ refusal: null, isTimeUp: false });
     this.#send({ type: 'act', action });
   }
 
   ready(): void {
     this.#send({ type: 'ready' });
+  }
+
+  /** Takes the seat back from a bot. */
+  resume(): void {
+    this.#set({ isTimeUp: false });
+    this.#send({ type: 'resume' });
   }
 
   say(phrase: Phrase): void {
@@ -157,12 +172,17 @@ export class OnlineSession {
     const url = `${server.replace(/^http/, 'ws')}/tables/${table}`;
     const socket = openSocket(url, [PROTOCOL, key]);
     this.#socket = socket;
+    this.#awaitsPong = false;
     socket.onopen = () => {
       this.#plan(this.#ping, PING_EVERY);
     };
     socket.onmessage = ({ data }) => {
-      // Whatever arrives shows that the connection works.
-      this.#plan(this.#ping, PING_EVERY);
+      // Whatever arrives shows that the connection works. The next test still comes in
+      // time, because the server has to hear from us too (TIME-3).
+      if (this.#awaitsPong) {
+        this.#awaitsPong = false;
+        this.#plan(this.#ping, PING_EVERY);
+      }
       if (typeof data === 'string' && data !== PONG) this.#hear(JSON.parse(data) as ServerMessage);
     };
     socket.onclose = ({ code }) => {
@@ -188,13 +208,15 @@ export class OnlineSession {
     }
     const delay = trouble === 'busy' ? LAST_RETRY : FIRST_RETRY * 2 ** this.#failures++;
     this.#plan(() => {
-      this.#connect();
+      // Nobody is looking. `check` connects once they are, and until then a bot can play.
+      if (!this.#options.isHidden?.()) this.#connect();
     }, Math.min(delay, LAST_RETRY));
-    this.#set({ connection: 'lost', trouble });
+    this.#set({ connection: 'lost', trouble, clock: null });
   }
 
   #ping = () => {
     this.#socket?.send(PING);
+    this.#awaitsPong = true;
     this.#plan(() => {
       this.#drop()?.close();
       this.#lose();
@@ -214,7 +236,21 @@ export class OnlineSession {
         this.#set({ connection: 'open', trouble: null, room: message.room });
         break;
       case 'state':
-        this.#set({ snapshot: message.snapshot, ready: message.ready, refusal: null });
+        this.#set({
+          snapshot: message.snapshot,
+          ready: message.ready,
+          refusal: null,
+          // It is shown until the next turn.
+          isTimeUp: this.#state.isTimeUp && message.snapshot.actions.length === 0,
+        });
+        break;
+      case 'clock': {
+        const { seat, left } = message;
+        this.#set({ clock: seat && { seat, endsAt: Date.now() + left } });
+        break;
+      }
+      case 'time-up':
+        this.#set({ isTimeUp: true });
         break;
       case 'refused':
         this.#set({ refusal: message.refusal });
@@ -264,6 +300,7 @@ function troubleWith(code: number | undefined): Trouble | null {
     case CLOSE.limit:
       return 'limit';
     case CLOSE.tooMany:
+    case CLOSE.silent:
       return null;
     default:
       return 'unreachable';

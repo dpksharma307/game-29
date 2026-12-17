@@ -29,6 +29,7 @@ export type Step =
 /** Holds the full state of one match and gives each seat only its own view. It has no rules. */
 export class MatchRunner {
   #state: MatchState;
+  readonly #bots: Map<Seat, Bot>;
   readonly #options: RunnerOptions;
   readonly #firstDealer: Seat;
   readonly #steps: RecordedStep[] = [];
@@ -38,6 +39,7 @@ export class MatchRunner {
 
   constructor(options: RunnerOptions, firstDealer = chooseFirstDealer(options.random)) {
     this.#options = options;
+    this.#bots = new Map(Object.entries(options.bots) as [Seat, Bot][]);
     this.#firstDealer = firstDealer;
     this.#state = newMatch(options.settings, firstDealer);
   }
@@ -121,13 +123,19 @@ export class MatchRunner {
   }
 
   isBot(seat: Seat): boolean {
-    return this.#options.bots[seat] !== undefined;
+    return this.#bots.has(seat);
   }
 
-  /** Lets the bot whose turn it is act. */
-  playBot(): readonly GameEvent[] {
+  /** Lets a bot play a seat from now on, or a person. */
+  setBot(seat: Seat, bot: Bot | null): void {
+    if (bot) this.#bots.set(seat, bot);
+    else this.#bots.delete(seat);
+  }
+
+  /** Lets the bot whose turn it is act, or another one just this once. */
+  playBot(once?: Bot): readonly GameEvent[] {
     const seat = this.seatToAct;
-    const bot = seat && this.#options.bots[seat];
+    const bot = seat && (once ?? this.#bots.get(seat));
     if (!bot) throw new Error('It is not a bot’s turn.');
     const action = bot(this.view(seat), this.legalActions(seat));
     const step = this.act(seat, action);

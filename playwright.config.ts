@@ -43,7 +43,7 @@ export default defineConfig({
       // The table server, with shorter pauses and without limits for one address.
       command: [
         'npx wrangler dev --port 4130 --inspector-port 0 --persist-to reports/tables --log-level error',
-        `--var ORIGINS:${url} --var LIMITS:off --var SPEED:10`,
+        `--var ORIGINS:${url} --var LIMITS:off --var SPEED:10 --var CLOCK_SPEED:3`,
       ].join(' '),
       port: 4130,
       reuseExistingServer: false,

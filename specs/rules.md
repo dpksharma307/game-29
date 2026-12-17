@@ -26,6 +26,7 @@ Settings are chosen before a match and fixed until it ends.
 | SET-2 | Direction | counter-clockwise, clockwise | counter-clockwise |
 | SET-3 | Last-trick point | off, on | off |
 | SET-5 | Match length | 6, 3 | Against the computer always 6. Online 3, unless the host chooses 6 |
+| SET-6 | Time for a turn | 30 seconds, 60 seconds | Online 30 seconds, unless the host chooses 60. Against the computer there is no limit |
 
 **SET-4.** The maximum bid is the total number of points in a deal: 28, or 29 with the last-trick point on.
 
@@ -132,6 +133,16 @@ Settings are chosen before a match and fixed until it ends.
 - **MATCH-6.** South and North have 6♥ and 6♠. East and West have 6♦ and 6♣.
 
 Points taken during a deal are shown as numbers.
+
+## Time online
+
+These rules apply only to online tables. Against the computer nobody else waits.
+
+- **TIME-1.** A player has 30 seconds (or 60, `SET-6`) for each action: a bid, choosing trump, asking for trump or playing a card. The time starts when the player can act, so not while a trick or the reveal is still shown. Everyone sees the time left. The wait for a pair has its own 5 seconds (`PAIR-9`) and no other limit.
+- **TIME-2.** When the time is up, a bot acts for that player, knowing only what that seat may know. In the auction it passes. Otherwise it plays as the bots always do, up to and including the card.
+- **TIME-3.** A bot takes over a seat when its player has been gone for 60 seconds, has missed two turns in a row, or has chosen to leave. It plays at the normal pace of bots, and bids as they do. Everyone sees that a bot is playing. A player counts as gone when the connection is closed, or when nothing has been heard from it for 35 seconds. The 60 seconds count from when it was last heard.
+- **TIME-4.** The player gets the seat back as soon as they return, with the full time if it is their turn. A player who was there all the time has to say that they want to play on. What the bot did stays.
+- **TIME-5.** A player has no time limit while no other person is waiting. Those whose seat a bot has taken over do not count as waiting. When no person is playing, the match stands still.
 
 ## Looking back
 

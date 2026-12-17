@@ -25,6 +25,7 @@ type State = Extract<ServerMessage, { type: 'state' }>;
 class TestPlayer implements Connection {
   readonly received: { at: number; text: string }[] = [];
   closed: number | null = null;
+  isIdle = false;
   onMessage: (message: ServerMessage) => void = () => undefined;
 
   send = (text: string) => {
@@ -80,9 +81,10 @@ function playMatch(people: readonly Seat[], seed: number, interrupt: boolean) {
   let messages = 0;
   const listenTo = (seat: Seat, player: TestPlayer) => {
     player.onMessage = (message) => {
+      if (message.type === 'clock') return;
       messages++;
-      expect(message.type).toBe('state');
-      if (message.type !== 'state') return;
+      // Everyone answers in time, and nothing illegal is tried.
+      if (message.type !== 'state') throw new Error(`Unexpected: ${message.type}`);
       states.set(seat, message);
       const { snapshot } = message;
       if (!snapshot.view.deal) return;
@@ -148,7 +150,9 @@ test.each<[readonly Seat[]]>([[['north']], [['south', 'west']], [['east', 'north
 );
 
 test('a match goes on after every crash, and wakes from sleep without anyone noticing', () => {
-  const { done } = playMatch(SEATS, 2, true);
+  expect(playMatch(SEATS, 2, true).done.crashes).toBeGreaterThan(5);
+  // Only a table where nobody else is waiting can sleep (TIME-5).
+  const { done } = playMatch(['north'], 2, true);
   expect(done.crashes).toBeGreaterThan(5);
   expect(done.sleeps).toBeGreaterThan(5);
 });

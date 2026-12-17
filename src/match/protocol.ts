@@ -24,13 +24,16 @@ export const PHRASE_PAUSE = 5000;
 export type TableMessage =
   | { readonly type: 'act'; readonly action: Action }
   /** The player has read the result, and wants the next deal. */
-  | { readonly type: 'ready' };
+  | { readonly type: 'ready' }
+  /** The player wants to play again, after a bot has taken over (TIME-4). */
+  | { readonly type: 'resume' };
 
 /** Everything a visitor of an online table can send. */
 export type ClientMessage =
   | TableMessage
   /** Takes a free seat, or changes seat or name. Only until the match starts. */
   | { readonly type: 'sit'; readonly name: string; readonly seat: Seat }
+  /** Frees the seat. During a match the seat stays theirs, and a bot plays (TIME-3). */
   | { readonly type: 'leave' }
   /** The host starts the match, or another one after it. */
   | { readonly type: 'start' }
@@ -42,6 +45,8 @@ export interface MemberView {
   readonly name: string;
   /** Not connected at the moment. */
   readonly away: boolean;
+  /** A bot plays for them until they return (TIME-3). */
+  readonly bot: boolean;
 }
 
 /** Who is at a table, as one visitor sees it. */
@@ -68,6 +73,10 @@ export type ServerMessage =
       /** Who is ready for the next deal. */
       readonly ready: readonly Seat[];
     }
+  /** Whose turn is limited, and for how many more milliseconds (TIME-1). Everyone is sent the same. */
+  | { readonly type: 'clock'; readonly seat: Seat | null; readonly left: number }
+  /** The player's time was up, so a bot played their turn (TIME-2). */
+  | { readonly type: 'time-up' }
   | { readonly type: 'refused'; readonly refusal: Refusal }
   | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase };
 
@@ -100,6 +109,8 @@ export const CLOSE = {
   busy: 4005,
   /** The server has used up what it may use in a day. */
   limit: 4006,
+  /** Nothing has been heard from the visitor for a while. They can connect again. */
+  silent: 4007,
 } as const;
 
 /** A player's secret: 256 random bits, as text. */
@@ -126,6 +137,7 @@ export function clientMessageFrom(text: string): ClientMessage | null {
       case 'ready':
       case 'leave':
       case 'start':
+      case 'resume':
         return { type: message.type };
       case 'act':
         return { type: 'act', action: actionFrom(message.action) };

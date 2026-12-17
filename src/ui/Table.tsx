@@ -3,7 +3,7 @@ import type { Action, Refusal } from '../engine/actions';
 import type { Card } from '../engine/cards';
 import type { Seat } from '../engine/seats';
 import type { SeatView } from '../engine/view';
-import type { Said } from '../match/online';
+import type { OnlineState, Said } from '../match/online';
 import type { Snapshot } from '../match/session';
 import { Announcer } from './Announcer';
 import { CardFace } from './CardFace';
@@ -15,6 +15,7 @@ import { promptFor } from './prompt';
 import { Panel } from './Panel';
 import { Reveal } from './Reveal';
 import { Scoreboard } from './Scoreboard';
+import { FEW_SECONDS, useSecondsLeft } from './seconds';
 import { positionOf, seatsFrom, type Position } from './seats';
 import styles from './Table.module.css';
 import { askingText, eventText, phraseText, seatLabel, seatName, type Names, type Viewer } from './text';
@@ -32,8 +33,16 @@ export interface OnlineExtras {
   names: Names;
   /** Who is not connected at the moment. */
   away: readonly Seat[];
+  /** For whom a bot is playing (TIME-3). */
+  bots: readonly Seat[];
   /** Who is ready for the next deal. */
   ready: readonly Seat[];
+  /** Whose time is running (TIME-1). */
+  clock: OnlineState['clock'];
+  /** Whether a bot has just played this player's turn (TIME-2). */
+  isTimeUp: boolean;
+  /** Offered instead of the player's moves while a bot plays for them. */
+  playOn: ReactNode;
   said: readonly Said[];
   /** Why the last action was not allowed. */
   refusal: Refusal | null;
@@ -73,6 +82,9 @@ export function Table({
   const actions = online?.isLost ? [] : snapshot.actions;
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const shownRefusal = online?.refusal ?? refusal;
+  const clock = online?.clock ?? null;
+  const seconds = useSecondsLeft(clock?.endsAt ?? null);
+  const isUrgent = seconds !== null && seconds <= FEW_SECONDS;
 
   const stage = view.deal?.stage;
   const result = stage?.name === 'finished' && !trickWinner ? stage : null;
@@ -121,6 +133,11 @@ export function Table({
                   {ROLES[position]}
                 </span>
                 <span className={styles.note}>
+                  {seat === clock?.seat && seconds !== null && (
+                    <span className={styles.clock} data-urgent={isUrgent}>
+                      {seconds} s{isUrgent && ' left'}
+                    </span>
+                  )}
                   {[
                     ...onlineNotes(seat, result !== null, online),
                     ...seatNotes(view, seat, seat === toAct, seat === trickWinner),
@@ -173,6 +190,10 @@ export function Table({
           <p className={styles.message} role="alert">
             {messageText(shownRefusal)}
           </p>
+        ) : online?.isTimeUp && !result ? (
+          <p className={styles.message} role="alert">
+            Time is up. A bot played for you.
+          </p>
         ) : online && result ? null : (
           <p>{reveal
               ? askingText(reveal.seat, you)
@@ -183,7 +204,10 @@ export function Table({
         dealEvents={dealEvents}
         you={you}
         prompt={result ? null : promptFor(view, actions)}
-        {...(online && { said: online.said })}
+        {...(online && {
+          said: online.said,
+          warning: isUrgent && clock?.seat === you.seat ? `${String(FEW_SECONDS)} seconds left.` : null,
+        })}
       />
 
       <div
@@ -205,7 +229,17 @@ export function Table({
           </div>
         ) : (
           <>
-            <Controls view={view} actions={actions} onAct={act} />
+            {online?.bots.includes(you.seat) && !online.isLost ? (
+              <div
+                onClickCapture={() => {
+                  hasActed.current = true;
+                }}
+              >
+                {online.playOn}
+              </div>
+            ) : (
+              <Controls view={view} actions={actions} onAct={act} />
+            )}
             <Hand hand={hand} actions={actions} onPlay={act} />
           </>
         )}
@@ -273,6 +307,7 @@ function turnOf({ deal }: SeatView): Seat | null {
 
 /** What others should know about a person besides the game. */
 function onlineNotes(seat: Seat, hasResult: boolean, online?: OnlineExtras): string[] {
+  if (online?.bots.includes(seat)) return ['Bot is playing'];
   if (online?.away.includes(seat)) return ['Away'];
   return hasResult && online?.ready.includes(seat) ? ['Ready'] : [];
 }

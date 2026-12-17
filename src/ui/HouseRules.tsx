@@ -11,16 +11,16 @@ interface HouseRulesProps {
   onChange: (settings: Settings) => void;
   /** Whether each choice is explained. */
   hasHelp?: boolean;
-  /** Whether the match length can be chosen (SET-5). */
-  hasLength?: boolean;
+  /** Whether the match is played online, where more can be chosen (SET-5, SET-6). */
+  isOnline?: boolean;
 }
 
-/** Chooses the house rules for the next match (SET-1 to SET-3, SET-5). */
-export function HouseRules({ you, settings, onChange, hasHelp, hasLength }: HouseRulesProps) {
+/** Chooses the house rules for the next match (SET-1 to SET-3, online also SET-5 and SET-6). */
+export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: HouseRulesProps) {
   const [, right, , left] = seatsFrom(you);
   return (
     <>
-      {hasLength && (
+      {isOnline && (
         <Choice
           legend="Match"
           help={null}
@@ -31,6 +31,20 @@ export function HouseRules({ you, settings, onChange, hasHelp, hasLength }: Hous
           chosen={settings.matchLength}
           onChoose={(matchLength) => {
             onChange({ ...settings, matchLength });
+          }}
+        />
+      )}
+      {isOnline && (
+        <Choice
+          legend="Time for a turn"
+          help={null}
+          options={[
+            { value: 30, label: '30 seconds' },
+            { value: 60, label: '60 seconds' },
+          ]}
+          chosen={settings.turnTime}
+          onChoose={(turnTime) => {
+            onChange({ ...settings, turnTime });
           }}
         />
       )}

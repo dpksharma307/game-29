@@ -14,6 +14,7 @@ export const ALL_SETTINGS: readonly Settings[] = ([16, 17] as const).flatMap((mi
         direction,
         lastTrickPoint,
         matchLength,
+        turnTime: 30 as const,
       })),
     ),
   ),

@@ -246,6 +246,7 @@ test('SET-1, SET-2, SET-3, SET-5: the settings used last are remembered, and dam
     direction: 'clockwise',
     lastTrickPoint: true,
     matchLength: 3,
+    turnTime: 60,
   };
   saves.saveSettings(own);
   expect(saves.loadSettings()).toEqual(own);

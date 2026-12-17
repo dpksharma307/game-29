@@ -11,13 +11,15 @@ interface AnnouncerProps {
   prompt: string | null;
   /** Online, the ready-made messages being shown. */
   said?: readonly Said[];
+  /** Online, that their time is nearly over. */
+  warning?: string | null;
 }
 
 /**
  * Tells screen readers what happens. Events are added to a log, so that each is
  * read even when the next one follows quickly.
  */
-export function Announcer({ dealEvents, you, prompt, said = [] }: AnnouncerProps) {
+export function Announcer({ dealEvents, you, prompt, said = [], warning }: AnnouncerProps) {
   return (
     <div className={styles.spoken}>
       <div role="log" aria-label="What has happened">
@@ -26,6 +28,7 @@ export function Announcer({ dealEvents, you, prompt, said = [] }: AnnouncerProps
         ))}
       </div>
       <p role="status">{prompt && inWords(prompt)}</p>
+      {warning !== undefined && <p role="status">{warning}</p>}
       {said.length > 0 && (
         <div role="log" aria-label="Messages">
           {said.map(({ id, seat, phrase }) => (

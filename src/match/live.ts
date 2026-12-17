@@ -75,6 +75,9 @@ export class LiveMatch {
   /** The next step, kept so that it can resume after a stop. */
   #next: { run: () => void; delay: number } | null;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #isRunning = false;
+  /** A person whose turn a bot is finishing, after it has asked for trump (TIME-2). */
+  #finishing: Seat | null = null;
 
   constructor({
     people,
@@ -119,12 +122,50 @@ export class LiveMatch {
 
   /** Starts or resumes the match. */
   start(): void {
+    this.#isRunning = true;
     if (this.#next) this.#schedule(this.#next.run, this.#next.delay);
   }
 
   /** Stops the clock, for example while a panel covers the table. */
   stop(): void {
+    this.#isRunning = false;
     if (this.#timer !== undefined) clearTimeout(this.#timer);
+  }
+
+  /** The person who must act now, or null while a bot plays or something is shown. */
+  get turn(): Seat | null {
+    const seat = this.#runner.seatToAct;
+    return this.#showing || !seat || this.#isPlayedByBot(seat) ? null : seat;
+  }
+
+  /** Lets a bot play for a person from now on (TIME-3), or gives the seat back (TIME-4). */
+  setStandIn(seat: Seat, isBot: boolean): void {
+    this.#runner.setBot(seat, isBot ? strategicBot : null);
+    if (this.#finishing === seat) this.#finishing = null;
+    if (!this.#showing && this.#runner.seatToAct === seat) {
+      // Either this player was being waited for, or the bot was "thinking".
+      if (this.#timer !== undefined) clearTimeout(this.#timer);
+      this.#next = null;
+      this.#continue();
+    } else {
+      this.#publish();
+    }
+  }
+
+  /**
+   * Plays one turn for the person who must act (TIME-2). In the auction this is a
+   * pass, because a bid would commit them to something they did not choose.
+   */
+  takeTurn(): void {
+    const seat = this.turn;
+    if (!seat) throw new Error('Nobody is asked to act.');
+    this.#finishing = seat;
+    this.#after(
+      this.#runner.playBot(
+        (view, actions) =>
+          actions.find((action) => action.type === 'pass') ?? strategicBot(view, actions),
+      ),
+    );
   }
 
   startDeal = () => {
@@ -176,6 +217,8 @@ export class LiveMatch {
   }
 
   #actions(seat: Seat): readonly Action[] {
+    // A person whose seat a bot plays can only watch.
+    if (this.#isPlayedByBot(seat)) return [];
     const actions = this.#runner.legalActions(seat);
     if (!this.#showing) return actions;
     // Nobody acts while something is shown, except for answering during the wait for pairs.
@@ -196,6 +239,7 @@ export class LiveMatch {
   #schedule(run: () => void, delay: number): void {
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#next = { run, delay };
+    if (!this.#isRunning) return;
     this.#timer = setTimeout(() => {
       this.#next = null;
       run();
@@ -206,6 +250,8 @@ export class LiveMatch {
   #after(events: readonly GameEvent[]): void {
     this.#save(this.#runner.record);
     this.#showing = toShow(events);
+    // After asking for trump, the same player still has to play a card.
+    if (this.#showing !== 'reveal') this.#finishing = null;
     if (this.#showing) {
       this.#publish();
       this.#schedule(this.#endShowing, this.#showingTime());
@@ -227,18 +273,22 @@ export class LiveMatch {
 
   #continue = () => {
     const seat = this.#runner.seatToAct;
-    if (seat && this.#runner.isBot(seat)) {
+    if (seat && this.#isPlayedByBot(seat)) {
       if (this.#isOffered(seat)) {
         // Decided without a pause of its own, so that the timing gives nothing away.
         this.#after(this.#runner.playBot());
         return;
       }
       this.#schedule(() => {
-        this.#after(this.#runner.playBot());
+        this.#after(this.#runner.playBot(strategicBot));
       }, BOT_PAUSE);
     }
     this.#publish();
   };
+
+  #isPlayedByBot(seat: Seat): boolean {
+    return this.#runner.isBot(seat) || this.#finishing === seat;
+  }
 
   #isOffered(seat: Seat): boolean {
     return this.#runner.legalActions(seat).some((action) => action.type === 'decline-pair');

@@ -283,7 +283,7 @@ test('the waiting room survives sleep and a stop', async () => {
   await evictDurableObject(stubOf(table), { webSockets: 'hibernate' });
   east.socket.close();
   await until(() => {
-    expect(south.room?.members[1]).toEqual({ seat: 'east', name: 'Ben', away: true });
+    expect(south.room?.members[1]).toEqual({ seat: 'east', name: 'Ben', away: true, bot: false });
   });
   await evictDurableObject(stubOf(table), { webSockets: 'close' });
   const again = await Client.open({ table, keys }, 'east');
@@ -332,11 +332,15 @@ test('another match with the same people keeps working after a stop', async () =
   expect(await countSteps(created.table)).toBeGreaterThan(steps);
 });
 
-test('a table goes on after it was stopped or asleep, at every stage of a deal', async () => {
-  const created = await create(SEATS);
-  let clients = await openAll(created, SEATS);
+test.each<[string, readonly Seat[]]>([
+  // With several players a clock is running, which keeps the table awake (TIME-1).
+  ['stopped', SEATS],
+  ['asleep', ['south']],
+])('a table goes on after it was %s, at every stage of a deal', async (how, people) => {
+  const created = await create(people);
+  let clients = await openAll(created, people);
   const stages = new Set<string>();
-  let sleeps = 0;
+  let interruptions = 0;
   for (let moves = 0; moves < 80; moves++) {
     await until(() => {
       const done = [...clients.values()].some(
@@ -357,13 +361,12 @@ test('a table goes on after it was stopped or asleep, at every stage of a deal',
       continue;
     }
     const before = [...clients.values()].map(({ snapshot }) => snapshot);
-    if (moves % 3 === 1) {
-      // Asleep below: out of memory, with the connections still open.
-      sleeps++;
-    } else if (moves % 3 === 2) {
-      // Stopped: every connection is lost.
-      await evictDurableObject(stubOf(created.table), { webSockets: 'close' });
-      clients = await openAll(created, SEATS);
+    const isInterrupted = moves % 2 === 1;
+    if (isInterrupted) interruptions++;
+    if (isInterrupted && how === 'stopped') {
+      // Every connection is lost.
+      await abortAllDurableObjects();
+      clients = await openAll(created, people);
       await until(() => {
         // A finished trick may be shown again first.
         expect([...clients.values()].map(({ snapshot }) => snapshot)).toEqual(before);
@@ -373,7 +376,8 @@ test('a table goes on after it was stopped or asleep, at every stage of a deal',
     if (!next) throw new Error('Nobody can act');
     const { length } = next.states;
     const steps = await countSteps(created.table);
-    if (moves % 3 === 1) await evictDurableObject(stubOf(created.table), { webSockets: 'hibernate' });
+    // Out of memory, with the connections still open.
+    if (isInterrupted && how === 'asleep') await evictDurableObject(stubOf(created.table), { webSockets: 'hibernate' });
     next.act();
     await until(() => {
       expect(next.states.length).toBeGreaterThan(length);
@@ -381,9 +385,9 @@ test('a table goes on after it was stopped or asleep, at every stage of a deal',
     // The move itself arrived, also when it was what woke the table.
     expect(await countSteps(created.table)).toBe(steps + 1);
   }
-  expect(stages).toEqual(new Set(['auction', 'choosing-trump', 'playing']));
-  expect(sleeps).toBeGreaterThan(10);
-  expect([...clients.values()].map(({ closed }) => closed)).toEqual([null, null, null, null]);
+  if (how === 'stopped') expect(stages).toEqual(new Set(['auction', 'choosing-trump', 'playing']));
+  expect(interruptions).toBeGreaterThan(how === 'stopped' ? 10 : 3);
+  expect([...clients.values()].map(({ closed }) => closed)).toEqual(people.map(() => null));
 });
 
 test('a table is deleted 24 hours after its last move, and not before', async () => {
@@ -480,4 +484,62 @@ test('each move writes one row', async () => {
     last: storage.sql.exec('SELECT max(number) AS number FROM steps').one().number,
   }));
   expect(rows).toBe(last);
+});
+
+test('TIME-3, TIME-5: a table sleeps when nobody is playing, and wakes up knowing who only watches', async () => {
+  const created = await create(['south', 'east']);
+  const clients = await openAll(created, ['south', 'east']);
+  const [south, east] = [clients.get('south'), clients.get('east')];
+  if (!south || !east) throw new Error('Nobody came');
+  // South lets a bot play, but stays to watch.
+  south.say({ type: 'leave' });
+  await until(() => {
+    expect(east.room?.members[0]).toMatchObject({ away: false, bot: true });
+  });
+  east.socket.close();
+  await until(() => {
+    expect(south.room?.members[1]).toMatchObject({ away: true });
+  });
+  await evictDurableObject(stubOf(created.table), { webSockets: 'hibernate' });
+  const steps = await countSteps(created.table);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(await countSteps(created.table)).toBe(steps);
+  expect(south.snapshot.actions).toEqual([]);
+  south.say({ type: 'resume' });
+  await until(() => {
+    expect(south.room?.members[0]).toMatchObject({ bot: false });
+    expect(south.snapshot.actions.length).toBeGreaterThan(0);
+  });
+});
+
+test('TIME-3: a connection that only answers tests of the connection still counts as alive', async () => {
+  const created = await create(['south']);
+  const client = await Client.open(created, 'south');
+  client.socket.send('ping');
+  await until(() => {
+    expect(client.all).toContain('pong');
+  });
+  const age = await runInDurableObject(stubOf(created.table), (_, ctx) => {
+    const [socket] = ctx.getWebSockets();
+    const heard = socket && ctx.getWebSocketAutoResponseTimestamp(socket);
+    return heard ? Date.now() - heard.getTime() : null;
+  });
+  expect(age).not.toBeNull();
+  expect(age).toBeLessThan(10_000);
+});
+
+test('a table from before there was a time for a turn goes on', async () => {
+  const created = await create(['south']);
+  const stub = stubOf(created.table);
+  await runInDurableObject(stub, (_, { storage }) => {
+    const { json } = storage.sql.exec<{ json: string }>('SELECT json FROM info').one();
+    expect(json).toContain('"turnTime":30');
+    storage.sql.exec('UPDATE info SET json = ?', json.replace(',"turnTime":30', ''));
+  });
+  await abortAllDurableObjects();
+  const client = await Client.open(created, 'south');
+  await until(() => {
+    expect(client.room?.settings.turnTime).toBe(30);
+    expect(client.snapshot.actions.length).toBeGreaterThan(0);
+  });
 });

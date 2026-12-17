@@ -46,14 +46,22 @@ export function recordFromText(text: string): MatchRecord {
 
 export function settingsFrom(value: unknown): Settings {
   // Saves from before SET-5 have no match length. Their matches were to 6.
-  const { minimumBid, direction, lastTrickPoint, matchLength = 6 } = objectFrom(value);
+  // From before SET-6 they have no time for a turn either.
+  const {
+    minimumBid,
+    direction,
+    lastTrickPoint,
+    matchLength = 6,
+    turnTime = 30,
+  } = objectFrom(value);
   if (minimumBid !== 16 && minimumBid !== 17) throw new Error('Unknown minimum bid.');
   if (direction !== 'clockwise' && direction !== 'counter-clockwise') {
     throw new Error('Unknown direction.');
   }
   if (typeof lastTrickPoint !== 'boolean') throw new Error('Unknown last-trick point.');
   if (matchLength !== 3 && matchLength !== 6) throw new Error('Unknown match length.');
-  return { minimumBid, direction, lastTrickPoint, matchLength };
+  if (turnTime !== 30 && turnTime !== 60) throw new Error('Unknown time for a turn.');
+  return { minimumBid, direction, lastTrickPoint, matchLength, turnTime };
 }
 
 function stepFrom(value: unknown): RecordedStep {

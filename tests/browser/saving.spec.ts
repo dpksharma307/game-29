@@ -146,7 +146,7 @@ test('nobody plays while a panel is open', async ({ page }) => {
 function savedWideAuction(): string {
   for (let seed = 1; seed < 1000; seed++) {
     const runner = new MatchRunner({
-      settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: true, matchLength: 6 },
+      settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: true, matchLength: 6, turnTime: 30 },
       random: seededSource(seed),
       bots: { east: strategicBot, north: strategicBot, west: strategicBot },
     });

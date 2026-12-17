@@ -91,6 +91,22 @@
   font-size: 0.75rem;
 }
 
+.clock {
+  margin-right: 0.35em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* The last seconds also differ in words, not only in color. */
+.clock[data-urgent='true'] {
+  padding: 0 0.35em;
+  border-radius: 0.5rem;
+  background: #fef3c7;
+  color: #7f1d1d;
+}
+
 .center {
   grid-area: center;
   display: grid;

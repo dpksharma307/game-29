@@ -31,7 +31,7 @@ async function measure(match: number) {
   const { table, winner, deals, messagesSent, seconds, reconnections, rejoin } = await playOnline({
     address: ADDRESS,
     origin: ORIGIN,
-    settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: false, matchLength: 6 },
+    settings: { minimumBid: 16, direction: 'counter-clockwise', lastTrickPoint: false, matchLength: 6, turnTime: 30 },
     people: ['south', 'east', 'north', 'west'],
     choose: (actions, view) => {
       moves++;

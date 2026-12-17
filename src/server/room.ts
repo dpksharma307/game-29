@@ -18,8 +18,18 @@ import { OnlineTable, type Connection } from './table';
 const BURST = 30;
 const PER_SECOND = 5;
 
+/** A player who has not been heard from for this long is gone. Their browser writes every 15 seconds. */
+export const SILENT_TIME = 35_000;
+/** How often to look for them while someone's time is running. */
+const LISTEN_EVERY = 5_000;
+
 /** More people than this never need to look at one table at the same time. */
 const MOST_VISITORS = 12;
+
+/** A connection that knows when its visitor was last heard from. */
+export interface VisitorConnection extends Connection {
+  heardAt: () => number;
+}
 
 /** A person who has a seat. */
 export interface Member {
@@ -31,7 +41,7 @@ export interface Member {
 
 /** An open connection to the table, with or without a seat. */
 interface Visitor {
-  readonly connection: Connection;
+  readonly connection: VisitorConnection;
   /** The last view of the room sent, so that a visitor is told only about changes. */
   sent: string;
   /** How many messages they may still send now. It fills up again with time. */
@@ -53,6 +63,8 @@ interface RoomOptions {
   saveMatch: (record: MatchRecord) => void;
   random?: RandomSource;
   speed?: number;
+  /** Shortens the time limits for people. Only for tests. */
+  clockSpeed?: number;
 }
 
 /**
@@ -68,6 +80,7 @@ export class Room {
   readonly #spokeAt = new Map<string, number>();
   #members: readonly Member[];
   #table: OnlineTable | null = null;
+  #listening: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: RoomOptions) {
     this.#options = options;
@@ -77,7 +90,7 @@ export class Room {
   }
 
   /** Takes in a visitor. An earlier connection with the same key is closed. */
-  connect(keyHash: string, connection: Connection): void {
+  connect(keyHash: string, connection: VisitorConnection): void {
     const member = this.#memberWith(keyHash);
     if (this.#table && !member) {
       connection.close(CLOSE.started);
@@ -95,19 +108,20 @@ export class Room {
   }
 
   /** Takes over the connections from before the table slept. Their visitors know how things are. */
-  wakeUp(connections: ReadonlyMap<string, Connection>): void {
-    for (const [keyHash, connection] of connections) {
-      this.#visitors.set(keyHash, newVisitor(connection));
-    }
-    for (const [keyHash, visitor] of this.#visitors) visitor.sent = this.#roomFor(keyHash);
+  wakeUp(connections: ReadonlyMap<string, VisitorConnection>): void {
     const players = this.#members.flatMap(({ keyHash, seat }) => {
       const connection = connections.get(keyHash);
       return connection ? [[seat, connection] as const] : [];
     });
     this.#table?.wakeUp(new Map(players));
+    for (const [keyHash, connection] of connections) {
+      this.#visitors.set(keyHash, newVisitor(connection));
+    }
+    for (const [keyHash, visitor] of this.#visitors) visitor.sent = this.#roomFor(keyHash);
   }
 
-  disconnect(keyHash: string, connection: Connection): void {
+  /** `since` is when the visitor was last heard from. */
+  disconnect(keyHash: string, connection: Connection, since = Date.now()): void {
     if (this.#visitors.get(keyHash)?.connection !== connection) {
       // It was replaced, or its end is what woke the table. Then the others do not know yet.
       for (const visitor of this.#visitors.values()) visitor.sent = '';
@@ -117,7 +131,7 @@ export class Room {
     this.#visitors.delete(keyHash);
     this.#tellEveryone();
     const member = this.#memberWith(keyHash);
-    if (member) this.#table?.disconnect(member.seat, connection);
+    if (member) this.#table?.disconnect(member.seat, connection, since);
   }
 
   /** Handles whatever a visitor sent. Anything that is not a fitting message is ignored. */
@@ -140,6 +154,7 @@ export class Room {
     switch (message.type) {
       case 'act':
       case 'ready':
+      case 'resume':
         this.#table?.receive(member.seat, message);
         break;
       case 'leave':
@@ -173,9 +188,12 @@ export class Room {
     return null;
   }
 
-  /** Frees a seat. During a match nobody can, because the others wait for that player. */
+  /** Frees a seat. During a match it stays theirs, and a bot plays for them (TIME-3). */
   #leave(member: Member, connection: Connection): void {
-    if (this.#table && !this.#table.isOver) return;
+    if (this.#table && !this.#table.isOver) {
+      this.#table.leave(member.seat);
+      return;
+    }
     this.#table?.disconnect(member.seat, connection);
     this.#setMembers(this.#members.filter((other) => other !== member));
   }
@@ -214,6 +232,11 @@ export class Room {
       alreadyShown,
       save: saveMatch,
       speed: this.#speed,
+      clockSpeed: this.#options.clockSpeed ?? 1,
+      onChange: () => {
+        this.#tellEveryone();
+        this.#listen();
+      },
       ...(record && { record }),
       ...(random && { random }),
     });
@@ -230,7 +253,26 @@ export class Room {
   }
 
   #host(): Member | undefined {
-    return this.#members.find(({ keyHash }) => this.#visitors.has(keyHash));
+    const here = this.#members.filter(({ keyHash }) => this.#visitors.has(keyHash));
+    return here.find(({ seat }) => !this.#table?.isStandIn(seat)) ?? here[0];
+  }
+
+  /**
+   * While someone's time is running, notices visitors who have gone without a word,
+   * for example because their phone has lost its connection.
+   */
+  #listen(): void {
+    if (this.#listening !== undefined || !this.#table?.hasClock) return;
+    this.#listening = setTimeout(() => {
+      this.#listening = undefined;
+      for (const [keyHash, { connection }] of [...this.#visitors]) {
+        const since = connection.heardAt();
+        if (Date.now() - since < SILENT_TIME) continue;
+        this.disconnect(keyHash, connection, since);
+        connection.close(CLOSE.silent);
+      }
+      this.#listen();
+    }, LISTEN_EVERY);
   }
 
   #tellEveryone(): void {
@@ -251,6 +293,7 @@ export class Room {
         seat,
         name,
         away: !this.#visitors.has(keyHash),
+        bot: this.#table?.isStandIn(seat) ?? false,
       })),
       settings: this.#options.settings,
       started: this.#table !== null,
@@ -269,7 +312,7 @@ export class Room {
   }
 }
 
-const newVisitor = (connection: Connection): Visitor => ({
+const newVisitor = (connection: VisitorConnection): Visitor => ({
   connection,
   sent: '',
   allowance: BURST,

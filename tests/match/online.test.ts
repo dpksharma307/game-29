@@ -43,10 +43,12 @@ const ROOM: RoomView = { you: 'east', host: 'south', members: [], settings: DEFA
 function open() {
   const sockets: FakeSocket[] = [];
   const calls: [string, string[]][] = [];
+  const page = { isHidden: false };
   const session = new OnlineSession({
     server: 'https://tables.test',
     table: 'abc',
     key: 'secret',
+    isHidden: () => page.isHidden,
     openSocket: (url, protocols) => {
       calls.push([url, protocols]);
       const socket = new FakeSocket();
@@ -64,7 +66,7 @@ function open() {
     newest().hear({ type: 'room', room: ROOM });
   };
   session.start();
-  return { session, sockets, calls, newest, letIn, state: () => session.getState() };
+  return { session, sockets, calls, page, newest, letIn, state: () => session.getState() };
 }
 
 test('the key goes into the protocol, never into the address', () => {
@@ -111,6 +113,48 @@ test('a connection that has silently died is noticed and replaced', () => {
   // What the dead one still says no longer matters.
   dead.onclose?.({ code: 1006 });
   expect(state().connection).toBe('open');
+});
+
+test('TIME-3: the server hears from us in time, however much it tells us', () => {
+  const { newest, letIn, state } = open();
+  letIn();
+  for (let time = 0; time < 10 * PING_EVERY; time += 1000) {
+    vi.advanceTimersByTime(1000);
+    newest().hear({ type: 'clock', seat: null, left: 0 });
+    expect(newest().sent.length).toBeGreaterThanOrEqual(Math.floor((time + 1000) / (PING_EVERY + 1000)));
+  }
+  expect(state().connection).toBe('open');
+});
+
+test('TIME-3: a page that nobody sees does not connect again until it is looked at', () => {
+  const { session, sockets, newest, letIn, page } = open();
+  letIn();
+  page.isHidden = true;
+  newest().onclose?.({ code: CLOSE.silent });
+  vi.advanceTimersByTime(600_000);
+  expect(sockets).toHaveLength(1);
+  page.isHidden = false;
+  session.check();
+  expect(sockets).toHaveLength(2);
+});
+
+test('TIME-1, TIME-2: the clock and the end of the time are known until the next turn', () => {
+  const { session, newest, letIn, state } = open();
+  letIn();
+  newest().hear({ type: 'clock', seat: 'east', left: 12_000 });
+  expect(state().clock).toEqual({ seat: 'east', endsAt: Date.now() + 12_000 });
+  newest().hear({ type: 'time-up' });
+  newest().hear({ type: 'clock', seat: null, left: 0 });
+  expect(state()).toMatchObject({ clock: null, isTimeUp: true });
+  session.act({ type: 'pass' });
+  expect(state().isTimeUp).toBe(false);
+  newest().hear({ type: 'time-up' });
+  session.resume();
+  expect(state().isTimeUp).toBe(false);
+  expect(newest().sent.at(-1)).toBe('{"type":"resume"}');
+  newest().hear({ type: 'clock', seat: 'west', left: 5000 });
+  newest().onclose?.({ code: 1006 });
+  expect(state().clock).toBeNull();
 });
 
 test('coming back to the page checks the connection at once', () => {

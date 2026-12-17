@@ -1,17 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SEATS, type Seat } from '../../src/engine/seats';
-import { DEFAULT_SETTINGS } from '../../src/engine/settings';
-import {
-  CLOSE,
-  PHRASE_PAUSE,
-  PHRASES,
-  type ClientMessage,
-  type ServerMessage,
-} from '../../src/match/protocol';
-import type { MatchRecord } from '../../src/match/record';
-import { Room, type Member } from '../../src/server/room';
-import type { Connection } from '../../src/server/table';
-import { seededSource } from '../support/seeded';
+import { CLOSE, PHRASE_PAUSE, PHRASES } from '../../src/match/protocol';
+import { openRoom, playToEnd, seatFour, SETTINGS, Visitor } from '../support/room';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -20,112 +10,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const SETTINGS = { ...DEFAULT_SETTINGS, matchLength: 3 } as const;
-
-class Visitor implements Connection {
-  readonly received: ServerMessage[] = [];
-  closed: number | null = null;
-  readonly room: Room;
-  readonly hash: string;
-
-  constructor(room: Room, hash: string) {
-    this.room = room;
-    this.hash = hash;
-  }
-
-  send = (text: string) => {
-    this.received.push(JSON.parse(text) as ServerMessage);
-  };
-
-  close = (code: number) => {
-    this.closed = code;
-  };
-
-  say(message: ClientMessage | string) {
-    this.room.receive(this.hash, this, typeof message === 'string' ? message : JSON.stringify(message));
-  }
-
-  sit(name: string, seat: Seat) {
-    this.say({ type: 'sit', name, seat });
-  }
-
-  last<T extends ServerMessage['type']>(type: T): Extract<ServerMessage, { type: T }> {
-    const found = this.received.findLast((message) => message.type === type);
-    if (!found) throw new Error(`No ${type} was sent`);
-    return found as Extract<ServerMessage, { type: T }>;
-  }
-
-  get view() {
-    return this.last('room').room;
-  }
-
-  count = (type: ServerMessage['type']) =>
-    this.received.filter((message) => message.type === type).length;
-}
-
-/** What the server stores, as it would find it after a crash. */
-interface Stored {
-  members: readonly Member[];
-  record?: MatchRecord;
-}
-
-function openRoom(stored: Stored = { members: [] }, alreadyShown = false) {
-  const room = new Room({
-    settings: SETTINGS,
-    ...stored,
-    alreadyShown,
-    saveMembers: (members) => {
-      stored.members = members;
-    },
-    beginMatch: (record) => {
-      expect(record.steps).toEqual([]);
-      stored.record = record;
-    },
-    saveMatch: (record) => {
-      stored.record = record;
-    },
-    random: seededSource(3),
-  });
-  const visit = (hash: string) => {
-    const visitor = new Visitor(room, hash);
-    room.connect(hash, visitor);
-    return visitor;
-  };
-  return { room, visit, stored };
-}
-
-/** Four friends, of whom Asha came first. */
-function seatFour() {
-  const open = openRoom();
-  const [asha, ben, chitra, dev] = ['hash-a', 'hash-b', 'hash-c', 'hash-d'].map(open.visit);
-  if (!asha || !ben || !chitra || !dev) throw new Error('Nobody came');
-  asha.sit('Asha', 'south');
-  ben.sit('Ben', 'east');
-  chitra.sit('Chitra', 'north');
-  dev.sit('Dev', 'west');
-  return { ...open, asha, ben, chitra, dev, all: [asha, ben, chitra, dev] };
-}
-
-/** Plays with the first legal action each time, until the match is won. */
-function playToEnd(players: readonly Visitor[]) {
-  for (let steps = 0; steps < 50_000; steps++) {
-    const states = players.map((player) => player.last('state').snapshot);
-    if (states[0]?.view.matchWinner && !states[0].trickWinner) return;
-    const index = states.findIndex(({ actions }) => actions.length > 0);
-    const action = states[index]?.actions[0];
-    if (action) players[index]?.say({ type: 'act', action });
-    else vi.advanceTimersByTime(500);
-  }
-  throw new Error('The match does not end');
-}
-
 test('people sit down, change seats and leave, and everyone sees it', () => {
   const { visit, stored } = openRoom();
   const asha = visit('hash-a');
   expect(asha.view).toEqual({ you: null, host: null, members: [], settings: SETTINGS, started: false });
   asha.sit(' Asha ', 'south');
   const ben = visit('hash-b');
-  expect(ben.view.members).toEqual([{ seat: 'south', name: 'Asha', away: false }]);
+  expect(ben.view.members).toEqual([{ seat: 'south', name: 'Asha', away: false, bot: false }]);
   ben.sit('Ben', 'east');
   expect(asha.view).toMatchObject({ you: 'south', host: 'south' });
   expect(ben.view).toMatchObject({ you: 'east', host: 'south' });
@@ -170,7 +61,7 @@ test('only the host starts, and the longest there stands in for an absent host',
 
   room.disconnect('hash-a', asha);
   expect(ben.view).toMatchObject({ host: 'east' });
-  expect(ben.view.members[0]).toEqual({ seat: 'south', name: 'Asha', away: true });
+  expect(ben.view.members[0]).toEqual({ seat: 'south', name: 'Asha', away: true, bot: false });
   // The host comes back, and is the host again.
   const again = visit('hash-a');
   expect(ben.view.host).toBe('south');
@@ -282,7 +173,7 @@ test('nobody is sent a key, its hash, or a card that is not theirs', () => {
       if (message.type === 'room') {
         expect(Object.keys(message.room).sort()).toEqual(['host', 'members', 'settings', 'started', 'you']);
         for (const member of message.room.members) {
-          expect(Object.keys(member).sort()).toEqual(['away', 'name', 'seat']);
+          expect(Object.keys(member).sort()).toEqual(['away', 'bot', 'name', 'seat']);
         }
       }
       if (message.type === 'state') expect(message.snapshot.view.seat).toBe(visitor.view.you);
@@ -303,7 +194,9 @@ test('a room goes on after a crash, and wakes from sleep without anyone noticing
     const woken = openRoom(stored, true);
     const sleepers = all.map(({ hash }) => new Visitor(woken.room, hash));
     woken.room.wakeUp(new Map(sleepers.map((visitor) => [visitor.hash, visitor])));
-    expect(sleepers.map(({ received }) => received)).toEqual([[], [], [], []]);
+    // With four players the clock would have kept it awake, so it is the only thing that is new.
+    const news = sleepers.flatMap(({ received }) => received);
+    expect(news.filter(({ type }) => type !== 'clock')).toEqual([]);
     // The end of a connection may be what wakes it, with that connection already gone.
     const [, ...rest] = sleepers;
     const late = openRoom(stored, true);

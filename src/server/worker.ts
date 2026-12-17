@@ -10,9 +10,8 @@ import {
   tableRequestFrom,
   type TableRequest,
 } from '../match/protocol';
-import { recordFromText, VERSION, type MatchRecord } from '../match/record';
-import { Room, type Member } from './room';
-import type { Connection } from './table';
+import { recordFromText, settingsFrom, VERSION, type MatchRecord } from '../match/record';
+import { Room, type Member, type VisitorConnection } from './room';
 
 export interface Env {
   readonly TABLES: DurableObjectNamespace<TableObject>;
@@ -25,6 +24,8 @@ export interface Env {
   readonly LIMITS?: string;
   /** Shortens every pause by this factor. Only for tests and measurements. */
   readonly SPEED?: string;
+  /** Shortens the time limits for people in the same way. */
+  readonly CLOCK_SPEED?: string;
 }
 
 /** How long a table is kept after its last move, in milliseconds. */
@@ -144,7 +145,9 @@ export class TableObject extends DurableObject<Env> {
   #room: Room | null = null;
   /** How many steps are stored, of all matches together. */
   #stored = 0;
-  readonly #connections = new Map<WebSocket, Connection>();
+  readonly #connections = new Map<WebSocket, VisitorConnection>();
+  /** When each visitor last sent a message. Cloudflare remembers the last test of the connection. */
+  readonly #heardAt = new Map<WebSocket, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -200,12 +203,14 @@ export class TableObject extends DurableObject<Env> {
 
   override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
     if (typeof message !== 'string') return;
+    this.#heardAt.set(socket, Date.now());
     this.#room?.receive(this.#keyHashOf(socket), this.#connectionOf(socket), message);
   }
 
   override webSocketClose(socket: WebSocket): void {
     this.#room?.disconnect(this.#keyHashOf(socket), this.#connectionOf(socket));
     this.#connections.delete(socket);
+    this.#heardAt.delete(socket);
   }
 
   override webSocketError(socket: WebSocket): void {
@@ -253,6 +258,7 @@ export class TableObject extends DurableObject<Env> {
       },
       saveMatch: this.#saveSteps,
       speed: Number(this.env.SPEED ?? 1),
+      clockSpeed: Number(this.env.CLOCK_SPEED ?? 1),
     });
   }
 
@@ -298,7 +304,8 @@ export class TableObject extends DurableObject<Env> {
     if (info.version !== STORED_VERSION) throw new Error('It was stored by another version.');
     const last = this.#sql.exec<{ count: number }>('SELECT count(*) AS count FROM steps').one();
     this.#stored = last.count;
-    return info;
+    // Tables from before a setting was added get its default.
+    return { ...info, settings: settingsFrom(info.settings) };
   }
 
   /** The stored match, or an error if it cannot be read. */
@@ -326,10 +333,24 @@ export class TableObject extends DurableObject<Env> {
   }
 
   /** The same object for a socket each time, because the table compares them. */
-  #connectionOf(socket: WebSocket): Connection {
+  #connectionOf(socket: WebSocket): VisitorConnection {
     let connection = this.#connections.get(socket);
     if (!connection) {
+      // A visitor who has just come, or whose table has just woken up, was there until now.
+      this.#heardAt.set(socket, Date.now());
       connection = {
+        // Kept with the socket, so that it is still known after the table has slept.
+        get isIdle() {
+          return socket.deserializeAttachment() === 'idle';
+        },
+        set isIdle(isIdle) {
+          if (isIdle !== this.isIdle) socket.serializeAttachment(isIdle ? 'idle' : null);
+        },
+        heardAt: () =>
+          Math.max(
+            this.#heardAt.get(socket) ?? 0,
+            this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0,
+          ),
         send: (text) => {
           // It may have just closed, which is noticed a moment later.
           if (socket.readyState === WebSocket.OPEN) socket.send(text);

@@ -9,6 +9,8 @@ export interface Settings {
   readonly lastTrickPoint: boolean;
   /** SET-5: the game points that win the match, or lose it below zero. */
   readonly matchLength: 3 | 6;
+  /** SET-6: the seconds for a turn at an online table. The engine itself knows no time. */
+  readonly turnTime: 30 | 60;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   direction: 'counter-clockwise',
   lastTrickPoint: false,
   matchLength: 6,
+  turnTime: 30,
 };
 
 /** SET-4 */

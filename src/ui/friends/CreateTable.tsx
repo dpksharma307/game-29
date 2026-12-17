@@ -63,7 +63,7 @@ export function CreateTable({ server, saves, onCreated, onLeave }: CreateTablePr
           onChange={(changed) => {
             setHost({ name, settings: changed });
           }}
-          hasLength
+          isOnline
         />
         {problem && (
           <p className={styles.notice} role="alert">

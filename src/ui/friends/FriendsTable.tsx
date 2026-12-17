@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { Snapshot } from '../../match/live';
 import { OnlineSession, type OnlineState } from '../../match/online';
-import type { RoomView } from '../../match/protocol';
+import type { MemberView, RoomView } from '../../match/protocol';
 import type { Saves } from '../../match/saves';
 import { Rules } from '../Rules';
 import { Table } from '../Table';
@@ -21,7 +21,15 @@ interface FriendsTableProps {
 
 /** A table that friends share, from the waiting room to the last result. */
 export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProps) {
-  const [session] = useState(() => new OnlineSession({ server, table, key: saves.keyFor(table) }));
+  const [session] = useState(
+    () =>
+      new OnlineSession({
+        server,
+        table,
+        key: saves.keyFor(table),
+        isHidden: () => document.visibilityState === 'hidden',
+      }),
+  );
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
   useEffect(() => {
@@ -124,6 +132,15 @@ function OnlineTable(props: OnlineTableProps) {
   const { view } = snapshot;
   const names: Names = Object.fromEntries(room.members.map(({ seat, name }) => [seat, name]));
   const isOver = view.matchWinner !== null;
+  const seatsWhere = (test: (member: MemberView) => boolean) => room.members.filter(test).map(({ seat }) => seat);
+  const bots = isOver ? [] : seatsWhere(({ bot }) => bot);
+  const playOn = (
+    <PlayOn
+      onPlayOn={() => {
+        session.resume();
+      }}
+    />
+  );
 
   return (
     <Table
@@ -135,10 +152,15 @@ function OnlineTable(props: OnlineTableProps) {
       rules={
         <Rules
           settings={view.settings}
-          leaveText="Leave this table? The others will wait for you. The link brings you back to your seat."
-          onLeave={onLeave}
+          leaveText="Leave this table? A bot plays for you until you come back. The link brings you back to your seat."
+          onLeave={onGiveUpSeat}
         >
-          <p>The next deal starts when everyone is ready, or after 15 seconds.</p>
+          <p>
+            You have {view.settings.turnTime} seconds for each turn while others are waiting. Then a bot plays
+            that turn, and in the auction it passes. After two missed turns in a row, or 60 seconds
+            without a connection, a bot plays until you are back. The next deal starts when everyone
+            is ready, or after 15 seconds.
+          </p>
         </Rules>
       }
       resultActions={
@@ -163,6 +185,8 @@ function OnlineTable(props: OnlineTableProps) {
               Leave table
             </button>
           </div>
+        ) : bots.includes(view.seat) ? (
+          playOn
         ) : (
           <ReadyButton
             isReady={state.ready.includes(view.seat)}
@@ -174,8 +198,12 @@ function OnlineTable(props: OnlineTableProps) {
       }
       online={{
         names,
-        away: room.members.filter((member) => member.away).map(({ seat }) => seat),
+        away: seatsWhere(({ away }) => away),
+        bots,
         ready: state.ready,
+        clock: state.clock,
+        isTimeUp: state.isTimeUp,
+        playOn,
         said: state.said.filter(({ seat }) => !hidesOthers || seat === view.seat),
         refusal: state.refusal,
         isLost: state.connection !== 'open',
@@ -193,6 +221,18 @@ function OnlineTable(props: OnlineTableProps) {
         ),
       }}
     />
+  );
+}
+
+/** For a player whose seat a bot has taken over while they were there (TIME-4). */
+function PlayOn({ onPlayOn }: { onPlayOn: () => void }) {
+  return (
+    <div className={styles.end}>
+      <p>A bot is playing for you.</p>
+      <button type="button" onClick={onPlayOn}>
+        Play on
+      </button>
+    </div>
   );
 }
 
