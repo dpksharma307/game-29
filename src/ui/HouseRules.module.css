@@ -44,7 +44,7 @@
   outline-offset: 2px;
 }
 
-/* Online there is more to choose, so two short choices share a line. */
+/* Two short choices share a line, so that all of them fit on a small phone. */
 .row {
   display: grid;
   grid-template-columns: 1fr 1fr;

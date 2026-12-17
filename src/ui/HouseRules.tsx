@@ -22,7 +22,7 @@ export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: House
   const minimumBid = (
     <Choice
       legend="Minimum bid"
-      help={hasHelp ? 'The lowest bid in an auction, and the lowest target after a pair.' : null}
+      help={hasHelp ? 'Also the lowest target after a pair.' : null}
       options={[
         { value: 16, label: '16' },
         { value: 17, label: '17' },
@@ -50,7 +50,7 @@ export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: House
   const lastTrickPoint = (
     <Choice
       legend="Last-trick point"
-      help={hasHelp ? 'One extra point for the last trick. A deal is then worth 29 points instead of 28.' : null}
+      help={hasHelp ? 'A deal is then worth 29 points, not 28.' : null}
       options={[
         { value: false, label: 'Off' },
         { value: true, label: 'On' },
@@ -85,9 +85,8 @@ export function HouseRules({ you, settings, onChange, hasHelp, isOnline }: House
   if (!isOnline) {
     return (
       <>
-        {minimumBid}
+        {row(minimumBid, lastTrickPoint)}
         {direction}
-        {lastTrickPoint}
         {doubling}
       </>
     );

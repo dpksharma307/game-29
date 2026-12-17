@@ -48,6 +48,7 @@ export const choices = (page: Page) =>
  * Pages are asked one after another, so nobody waits for someone else's turn.
  */
 export async function playTogether(friends: readonly Friend[], stop: () => Promise<boolean>) {
+  let lastPlayed = Date.now();
   for (let rounds = 0; rounds < 20_000; rounds++) {
     if (await stop()) {
       // A button stays until the server has answered, so see whether this moment lasts.
@@ -66,6 +67,14 @@ export async function playTogether(friends: readonly Friend[], stop: () => Promi
       // It may go at any moment, for example when 15 seconds are over.
       await first.click({ timeout: 1000 }).catch(() => undefined);
       hasPlayed = true;
+    }
+    if (hasPlayed) lastPlayed = Date.now();
+    // Longer than any wait in these tests, such as 60 seconds that take 20.
+    if (Date.now() - lastPlayed > 45_000) {
+      const screens = await Promise.all(
+        friends.map(async ({ page, name }) => `${name}: ${(await page.locator('body').innerText()).replace(/\s+/g, ' ')}`),
+      );
+      throw new Error(`Nothing has happened for 45 seconds.\n${screens.join('\n')}`);
     }
     if (!hasPlayed) await friends[0]?.page.waitForTimeout(20);
   }

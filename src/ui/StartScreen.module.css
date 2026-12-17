@@ -23,7 +23,7 @@
 
 .page form {
   display: grid;
-  gap: 0.5rem; /* Four house rules just fit on a small phone. */
+  gap: 0.75rem;
 }
 
 .page .notice {

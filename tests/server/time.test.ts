@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { strategicBot } from '../../src/bots/strategic';
 import { SEATS, type Seat } from '../../src/engine/seats';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/engine/settings';
 import { BOT_PAUSE, LiveMatch, PAIR_WAIT, REVEAL_PAUSE, TRICK_PAUSE } from '../../src/match/live';
@@ -94,15 +95,18 @@ test('TIME-1, TIME-2: each kind of turn ends after 30 seconds, not before', () =
 
 test('TIME-2: whoever does not answer about a double has said no, also with every reason to raise', () => {
   const asked = { double: 0, redouble: 0 };
-  for (let seed = 1; seed <= 12; seed++) {
+  let reasons = 0;
+  for (let seed = 1; seed <= 150; seed++) {
     const open = startFour(seed, { doubling: true });
     playUntil(open.all, (one) => actionsOf(one).some(({ type }) => type === 'double'));
     // Every second table has a double, so that the bidding team is asked too.
     if (seed % 2) actor(open.all).say({ type: 'act', action: { type: 'double' } });
     while (stageOf(open.asha)?.name === 'doubling') {
       const player = actor(open.all);
-      const question = actionsOf(player)[0]?.type;
+      const { view, actions } = player.last('state').snapshot;
+      const question = actions[0]?.type;
       if (question === 'double' || question === 'redouble') asked[question]++;
+      if (strategicBot(view, actions).type === question) reasons++;
       expect(player.last('clock')).toEqual({ type: 'clock', seat: player.view.you, left: TURN });
       const { length } = stepsOf(open);
       vi.advanceTimersByTime(TURN - 1);
@@ -114,7 +118,9 @@ test('TIME-2: whoever does not answer about a double has said no, also with ever
     expect(stageOf(open.asha)).toMatchObject({ name: 'playing', stakes: seed % 2 ? 2 : 1 });
     vi.clearAllTimers();
   }
-  expect(asked).toEqual({ double: 12, redouble: 12 });
+  expect(asked).toEqual({ double: 150, redouble: 150 });
+  // A bot in their place would have raised.
+  expect(reasons).toBeGreaterThan(0);
 });
 
 test('TIME-3: a bot that has taken over does answer about a double', () => {

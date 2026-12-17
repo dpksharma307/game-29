@@ -271,7 +271,8 @@ test('a player who reloads is back in the same seat, at every stage', async ({ b
   const stages = {
     auction: () => asha.page.getByRole('button', { name: 'Pass' }).isVisible(),
     play: async () => (await asha.page.locator('[data-dimmed="false"]').count()) > 0 && (await cards(asha.page).count()) < 7,
-    result: () => asha.page.getByRole('button', { name: 'Ready' }).isVisible(),
+    // In a short match, this result can already be the last one.
+    result: async () => (await asha.page.getByRole('button', { name: 'Ready' }).isVisible()) || (await isOver(asha)()),
     end: isOver(asha),
   };
   for (const [stage, isReached] of Object.entries(stages)) {
