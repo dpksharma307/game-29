@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 21: Host controls
+
+- The host of an online table can end a match for everyone. All players are then back in the waiting room with the same link.
+- The host can remove a player, who cannot come back to that table with the same browser.
+- Between matches the host can change the house rules.
+
 ## Phase 20: Voice
 
 - Friends at an online table can talk to each other. One press mutes, a sign shows who is speaking, and one person can be silenced on the own device.

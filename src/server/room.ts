@@ -26,6 +26,9 @@ const LISTEN_EVERY = 5_000;
 /** More people than this never need to look at one table at the same time. */
 const MOST_VISITORS = 12;
 
+/** How many removed players are remembered. More than any honest table needs. */
+const MOST_REFUSED = 50;
+
 /** A connection that knows when its visitor was last heard from. */
 export interface VisitorConnection extends Connection {
   heardAt: () => number;
@@ -55,6 +58,8 @@ interface RoomOptions {
   settings: Settings;
   /** In the order in which they came. */
   members: readonly Member[];
+  /** The hashes of removed players' keys. */
+  refused?: readonly string[];
   /** The match, if it has started. */
   record?: MatchRecord;
   /** The connected players have already seen everything. */
@@ -63,6 +68,10 @@ interface RoomOptions {
   /** Called with a new match, before its first step. */
   beginMatch: (record: MatchRecord) => void;
   saveMatch: (record: MatchRecord) => void;
+  /** Called when the table is back in the waiting room. */
+  endMatch: () => void;
+  saveRefused: (refused: readonly string[]) => void;
+  saveSettings: (settings: Settings) => void;
   random?: RandomSource;
   speed?: number;
   /** Shortens the time limits for people. Only for tests. */
@@ -83,12 +92,16 @@ export class Room {
   /** When each person last sent a ready-made message. */
   readonly #spokeAt = new Map<string, number>();
   #members: readonly Member[];
+  #refused: readonly string[];
+  #settings: Settings;
   #table: OnlineTable | null = null;
   #listening: ReturnType<typeof setTimeout> | undefined;
 
   constructor(options: RoomOptions) {
     this.#options = options;
     this.#members = options.members;
+    this.#refused = options.refused ?? [];
+    this.#settings = options.settings;
     this.#speed = options.speed ?? 1;
     if (options.record) this.#table = this.#newTable(options.record, options.alreadyShown);
   }
@@ -96,6 +109,10 @@ export class Room {
   /** Takes in a visitor. An earlier connection with the same key is closed. */
   connect(keyHash: string, connection: VisitorConnection): void {
     const member = this.#memberWith(keyHash);
+    if (this.#refused.includes(keyHash)) {
+      connection.close(CLOSE.removed);
+      return;
+    }
     if (this.#table && !member) {
       connection.close(CLOSE.started);
       return;
@@ -169,6 +186,18 @@ export class Room {
       case 'start':
         if (member === this.#host()) this.#start();
         break;
+      case 'end-match':
+        if (member === this.#host()) this.#endMatch(member);
+        break;
+      case 'remove':
+        if (member === this.#host() && message.seat !== member.seat) this.#remove(message.seat);
+        break;
+      case 'change-settings':
+        if (member !== this.#host() || this.#table) break;
+        this.#options.saveSettings(message.settings);
+        this.#settings = message.settings;
+        this.#tellEveryone();
+        break;
       case 'say':
         this.#say(member, message);
         break;
@@ -236,6 +265,31 @@ export class Room {
     }
   }
 
+  /** Brings everyone back to the waiting room. */
+  #endMatch({ seat }: Member): void {
+    if (!this.#table) return;
+    this.#options.endMatch();
+    this.#table.end();
+    this.#table = null;
+    this.#tellEveryone();
+    for (const { connection } of this.#visitors.values()) send(connection, { type: 'match-ended', seat });
+  }
+
+  /** Takes someone's seat away. During a match a bot plays it from now on. */
+  #remove(seat: Seat): void {
+    const member = this.#members.find((other) => other.seat === seat);
+    if (!member) return;
+    const { keyHash } = member;
+    this.#refused = [...this.#refused, keyHash].slice(-MOST_REFUSED);
+    this.#options.saveRefused(this.#refused);
+    const visitor = this.#visitors.get(keyHash);
+    this.#visitors.delete(keyHash);
+    this.#table?.leave(seat);
+    if (visitor) this.#table?.disconnect(seat, visitor.connection);
+    this.#setMembers(this.#members.filter((other) => other !== member));
+    visitor?.connection.close(CLOSE.removed);
+  }
+
   #say({ keyHash, seat }: Member, { phrase }: Extract<ClientMessage, { type: 'say' }>): void {
     const now = Date.now();
     if (!this.#table || now - (this.#spokeAt.get(keyHash) ?? -Infinity) < PHRASE_PAUSE) return;
@@ -254,10 +308,10 @@ export class Room {
   }
 
   #newTable(record?: MatchRecord, alreadyShown = false): OnlineTable {
-    const { settings, saveMatch, random } = this.#options;
+    const { saveMatch, random } = this.#options;
     return new OnlineTable({
       people: this.#members.map(({ seat }) => seat),
-      settings,
+      settings: this.#settings,
       alreadyShown,
       save: saveMatch,
       speed: this.#speed,
@@ -324,7 +378,7 @@ export class Room {
         away: !this.#visitors.has(keyHash),
         bot: this.#table?.isStandIn(seat) ?? false,
       })),
-      settings: this.#options.settings,
+      settings: this.#settings,
       started: this.#table !== null,
       ...(this.#options.voice && {
         talkers: this.#members.flatMap(({ seat, keyHash }) => {

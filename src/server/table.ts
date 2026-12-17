@@ -154,6 +154,17 @@ export class OnlineTable {
     if (!this.isOver) this.#handOver(seat);
   }
 
+  /** Stops everything, because the host has ended the match. Nobody is sent anything anymore. */
+  end(): void {
+    this.#match.stop();
+    this.#stopWaiting();
+    if (this.#clock) clearTimeout(this.#clock.timer);
+    if (this.#nextGone !== undefined) clearTimeout(this.#nextGone);
+    this.#clock = null;
+    for (const { connection } of this.#players.values()) connection.isIdle = false;
+    this.#players.clear();
+  }
+
   /** Handles what a player sent. Whatever does not fit the moment is ignored. */
   receive(seat: Seat, message: TableMessage): void {
     const player = this.#players.get(seat);

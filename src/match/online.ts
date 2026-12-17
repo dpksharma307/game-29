@@ -1,5 +1,6 @@
 import type { Action, Refusal } from '../engine/actions';
 import type { Seat } from '../engine/seats';
+import type { Settings } from '../engine/settings';
 import type { Snapshot } from './live';
 import {
   CLOSE,
@@ -57,6 +58,8 @@ export interface OnlineState {
   readonly clock: { readonly seat: Seat; readonly endsAt: number } | null;
   /** A bot has just played this player's turn, because their time was up (TIME-2). */
   readonly isTimeUp: boolean;
+  /** Who has ended the last match, until the next one starts. */
+  readonly endedBy: Seat | null;
 }
 
 /** The part of a browser's WebSocket that is needed. */
@@ -77,7 +80,10 @@ interface OnlineOptions {
   isHidden?: () => boolean;
 }
 
-const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit'];
+const FINAL: readonly Trouble[] = ['replaced', 'gone', 'started', 'limit', 'removed'];
+
+/** What is left of a match that is over for everyone. */
+const NO_MATCH = { snapshot: null, ready: [], refusal: null, clock: null, isTimeUp: false } as const;
 
 /**
  * A visitor's side of an online table. It keeps the connection, opens it again
@@ -100,6 +106,7 @@ export class OnlineSession {
     said: [],
     clock: null,
     isTimeUp: false,
+    endedBy: null,
   };
   #socket: Socket | null = null;
   #failures = 0;
@@ -171,6 +178,19 @@ export class OnlineSession {
 
   say(phrase: Phrase): void {
     this.#send({ type: 'say', phrase });
+  }
+
+  /** The host brings everyone back to the waiting room. */
+  endMatch(): void {
+    this.#send({ type: 'end-match' });
+  }
+
+  remove(seat: Seat): void {
+    this.#send({ type: 'remove', seat });
+  }
+
+  changeSettings(settings: Settings): void {
+    this.#send({ type: 'change-settings', settings });
   }
 
   /** Joins the conversation, or tells the others about muting. */
@@ -254,7 +274,12 @@ export class OnlineSession {
         // The first answer. Opening alone does not yet mean that we are let in.
         this.#failures = 0;
         this.#noteTalkers(message.room);
-        this.#set({ connection: 'open', trouble: null, room: message.room });
+        this.#set({
+          connection: 'open',
+          trouble: null,
+          room: message.room,
+          ...(message.room.started ? { endedBy: null } : NO_MATCH),
+        });
         break;
       case 'state':
         this.#set({
@@ -281,6 +306,9 @@ export class OnlineSession {
         break;
       case 'said':
         this.#show({ id: ++this.#spoken, seat: message.seat, phrase: message.phrase });
+        break;
+      case 'match-ended':
+        this.#set({ endedBy: message.seat });
         break;
       case 'signal':
         this.onSignal?.(message.from, message.signal);
@@ -333,6 +361,8 @@ function troubleWith(code: number | undefined): Trouble | null {
       return 'gone';
     case CLOSE.started:
       return 'started';
+    case CLOSE.removed:
+      return 'removed';
     case CLOSE.busy:
       return 'busy';
     case CLOSE.limit:

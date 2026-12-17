@@ -38,6 +38,12 @@ export type ClientMessage =
   /** The host starts the match, or another one after it. */
   | { readonly type: 'start' }
   | { readonly type: 'say'; readonly phrase: Phrase }
+  /** The host brings everyone back to the waiting room. An unfinished match counts for nobody. */
+  | { readonly type: 'end-match' }
+  /** The host takes someone's seat away, for good. */
+  | { readonly type: 'remove'; readonly seat: Seat }
+  /** The host changes the house rules. Only in the waiting room. */
+  | { readonly type: 'change-settings'; readonly settings: Settings }
   /** Joins the conversation, or changes whether the own microphone is muted. */
   | { readonly type: 'talk'; readonly muted: boolean }
   | { readonly type: 'stop-talking' }
@@ -100,6 +106,8 @@ export type ServerMessage =
   | { readonly type: 'time-up' }
   | { readonly type: 'refused'; readonly refusal: Refusal }
   | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase }
+  /** The host has ended the match. */
+  | { readonly type: 'match-ended'; readonly seat: Seat }
   | { readonly type: 'signal'; readonly from: string; readonly signal: Signal };
 
 /** What creating a table needs. Its creator is the first person there. */
@@ -138,6 +146,8 @@ export const CLOSE = {
   limit: 4006,
   /** Nothing has been heard from the visitor for a while. They can connect again. */
   silent: 4007,
+  /** The host has removed this player. */
+  removed: 4008,
 } as const;
 
 /** A player's secret: 256 random bits, as text. */
@@ -165,6 +175,7 @@ export function clientMessageFrom(text: string): ClientMessage | null {
     switch (message.type) {
       case 'ready':
       case 'stop-talking':
+      case 'end-match':
       case 'leave':
       case 'start':
       case 'resume':
@@ -174,6 +185,10 @@ export function clientMessageFrom(text: string): ClientMessage | null {
       case 'sit':
         if (typeof message.name !== 'string') return null;
         return { type: 'sit', name: message.name, seat: seatFrom(message.seat) };
+      case 'remove':
+        return { type: 'remove', seat: seatFrom(message.seat) };
+      case 'change-settings':
+        return { type: 'change-settings', settings: settingsFrom(message.settings) };
       case 'say': {
         const phrase = PHRASES.find((other) => other === message.phrase);
         return phrase ? { type: 'say', phrase } : null;

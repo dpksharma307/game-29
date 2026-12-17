@@ -56,6 +56,9 @@ interface TableInfo {
   readonly version: string;
   readonly settings: Settings;
   readonly members: readonly Member[];
+  /** The hashes of the keys of players whom the host has removed. */
+  readonly refused?: readonly string[];
+  /** When it was created, or last came back to the waiting room. */
   readonly createdAt: number;
   /** The current match. Its steps come after those of earlier ones. */
   readonly match: {
@@ -254,10 +257,11 @@ export class TableObject extends DurableObject<Env> {
   }
 
   #openRoom(info: TableInfo, alreadyShown: boolean): Room {
-    const { settings, members, match } = info;
+    const { settings, members, refused = [], match } = info;
     return new Room({
       settings,
       members,
+      refused,
       alreadyShown,
       ...(match && { record: this.#loadRecord(settings, match) }),
       saveMembers: (changed) => {
@@ -269,6 +273,17 @@ export class TableObject extends DurableObject<Env> {
         });
       },
       saveMatch: this.#saveSteps,
+      endMatch: () => {
+        const createdAt = Date.now();
+        this.#saveInfo({ match: null, createdAt });
+        void this.ctx.storage.setAlarm(createdAt + KEPT_HOURS_UNSTARTED * HOUR);
+      },
+      saveRefused: (changed) => {
+        this.#saveInfo({ refused: changed });
+      },
+      saveSettings: (changed) => {
+        this.#saveInfo({ settings: changed });
+      },
       speed: Number(this.env.SPEED ?? 1),
       clockSpeed: Number(this.env.CLOCK_SPEED ?? 1),
       voice: this.env.VOICE === 'on',

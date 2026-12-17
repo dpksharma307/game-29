@@ -9,6 +9,7 @@ import {
   PONG_WITHIN,
   type Socket,
 } from '../../src/match/online';
+import type { Snapshot } from '../../src/match/live';
 import { CLOSE, newKey, type RoomView, type ServerMessage } from '../../src/match/protocol';
 import { Saves } from '../../src/match/saves';
 import { DEFAULT_SETTINGS } from '../../src/engine/settings';
@@ -255,6 +256,22 @@ test('joining and leaving the conversation is noted once, for others only, and m
   vi.advanceTimersByTime(FIRST_RETRY);
   letIn();
   expect(state().said).toEqual([]);
+  session.stop();
+});
+
+test('once the host has ended the match, nothing of it is left, and who did it is known until the next', () => {
+  const { newest, letIn, state, session } = open();
+  letIn();
+  const snapshot = { actions: [] } as unknown as Snapshot;
+  newest().hear({ type: 'room', room: { ...ROOM, started: true } });
+  newest().hear({ type: 'state', snapshot, ready: ['south'] });
+  newest().hear({ type: 'clock', seat: 'east', left: 1000 });
+  newest().hear({ type: 'time-up' });
+  newest().hear({ type: 'room', room: ROOM });
+  newest().hear({ type: 'match-ended', seat: 'south' });
+  expect(state()).toMatchObject({ snapshot: null, ready: [], clock: null, isTimeUp: false, endedBy: 'south' });
+  newest().hear({ type: 'room', room: { ...ROOM, started: true } });
+  expect(state()).toMatchObject({ snapshot: null, endedBy: null });
   session.stop();
 });
 

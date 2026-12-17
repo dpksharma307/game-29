@@ -12,9 +12,9 @@ No rule of play changes. Matches against the computer do not change.
 
 1. **End match for everyone.** In the panel "Rules", after a question that needs a yes. Everyone is then back in the waiting room with the same link, seats and house rules, and reads who ended the match. An unfinished match counts for nobody. After a finished match the same way leads to the waiting room, for other people or rules.
 2. **Back in the waiting room** everything works as before the first match: new people can take free seats, seats can be changed, and the host can start. A conversation goes on.
-3. **Remove a player.** In the waiting room at their seat, and during a match in the panel "Rules", after a question that needs a yes. In the waiting room the seat becomes free. During a match a bot plays it until the end, without a name.
+3. **Remove a player.** In the waiting room under "Manage table", and during a match in the panel "Rules", after a question that needs a yes. In the waiting room the seat becomes free. During a match a bot plays it until the end, without a name.
 4. **The removed player** reads that the host has removed them. The link does not bring them back to this table.
-5. **Change house rules.** In the waiting room the host can change everything that could be chosen when the table was created. Everyone sees the new rules at once. During a match they cannot change.
+5. **Change house rules.** In the waiting room, also under "Manage table", the host can change everything that could be chosen when the table was created. Everyone sees the new rules at once. During a match they cannot change.
 6. **Only the host** sees and can do this. The server decides who that is.
 
 ## Limits

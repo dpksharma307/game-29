@@ -58,6 +58,8 @@ export class Visitor implements VisitorConnection {
 interface Stored {
   members: readonly Member[];
   record?: MatchRecord;
+  refused?: readonly string[];
+  settings?: Settings;
 }
 
 export function openRoom(stored: Stored = { members: [] }, alreadyShown = false, seed = 3, changes: Partial<Settings> = {}, voice = false) {
@@ -67,6 +69,15 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
     alreadyShown,
     saveMembers: (members) => {
       stored.members = members;
+    },
+    saveRefused: (refused) => {
+      stored.refused = refused;
+    },
+    saveSettings: (settings) => {
+      stored.settings = settings;
+    },
+    endMatch: () => {
+      delete stored.record;
     },
     beginMatch: (record) => {
       expect(record.steps).toEqual([]);

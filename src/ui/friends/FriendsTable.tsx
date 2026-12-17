@@ -4,6 +4,7 @@ import { OnlineSession, type OnlineState } from '../../match/online';
 import type { MemberView, RoomView } from '../../match/protocol';
 import type { Saves } from '../../match/saves';
 import { VoiceSession } from '../../voice/voice';
+import { Confirm } from '../Confirm';
 import { Rules } from '../Rules';
 import { Table } from '../Table';
 import { seatName, type Names } from '../text';
@@ -77,6 +78,9 @@ export function FriendsTable({ server, table, saves, onLeave }: FriendsTableProp
         onLeave={giveUpSeat}
         voice={voice}
         said={state.said}
+        endedBy={state.endedBy}
+        onRemove={session.remove.bind(session)}
+        onChangeSettings={session.changeSettings.bind(session)}
       />
     );
   }
@@ -170,6 +174,34 @@ function OnlineTable(props: OnlineTableProps) {
             without a connection, a bot plays until you are back. The next deal starts when everyone
             is ready, or after 15 seconds.
           </p>
+          {room.host === view.seat && (
+            <>
+              <h3>You are the host</h3>
+              <Confirm
+                text="End match for everyone"
+                question={`Back to the waiting room with everyone?${isOver ? '' : ' This match then counts for nobody.'}`}
+                yes="Yes, end it"
+                no="No, play on"
+                onYes={() => {
+                  session.endMatch();
+                }}
+              />
+              {room.members
+                .filter(({ seat }) => seat !== view.seat)
+                .map(({ seat, name }) => (
+                  <Confirm
+                    key={seat}
+                    text={`Remove ${name}`}
+                    question={`Remove ${name} from this table for good? A bot plays on.`}
+                    yes="Yes, remove"
+                    no="No"
+                    onYes={() => {
+                      session.remove(seat);
+                    }}
+                  />
+                ))}
+            </>
+          )}
         </Rules>
       }
       resultActions={

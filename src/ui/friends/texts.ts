@@ -21,6 +21,8 @@ export function troubleText(trouble: Trouble): string {
       return 'This table no longer exists.';
     case 'started':
       return 'This match has already started, so nobody else can join.';
+    case 'removed':
+      return 'The host has removed you from this table.';
     case 'replaced':
       return 'You have opened this table in another window, so this one has stopped.';
   }
