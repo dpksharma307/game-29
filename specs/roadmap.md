@@ -28,6 +28,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 16. Staying connected | Rejoining, time limits and bots that take over | [x] |
 | 17. Online release | Tested with friends and family, and published | [x] |
 | 18. Double and redouble | A house rule that raises the stakes of a deal | [ ] |
+| 19. Voice trial | Friends can talk at an online table, on the preview only | [ ] |
 
 ## Phases
 
@@ -200,6 +201,17 @@ See `specs/features/17-online-release/`.
 See `specs/features/18-double-redouble/`.
 
 **Accept when:** a match with doubling on plays to the end, against bots that double for a good reason and with friends.
+
+### 19. Voice trial
+
+- Talk and mute at an online table, on the preview only.
+- Afterwards, decide whether to keep, extend or drop it.
+
+**Decide first:** whether Cloudflare's relay can be used without a payment card.
+
+See `specs/features/19-voice-trial/`.
+
+**Accept when:** friends have played a match while talking, on an iPhone and an Android phone, and we know whether it is worth keeping.
 
 ## Later
 
