@@ -32,7 +32,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 20. Voice | Talking at online tables in the published game | [x] |
 | 21. Host controls | The host can end a match, remove a player and change the rules | [x] |
 | 22. Points and colours | The first player always holds points, and hands alternate black and red | [x] |
-| 23. Joining and watching | Newcomers take over bots during a match, and others watch one player | [ ] |
+| 23. Joining and watching | Newcomers take over bots during a match, and others watch one player | [x] |
 
 ## Phases
 
