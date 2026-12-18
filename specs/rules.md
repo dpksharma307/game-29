@@ -158,8 +158,24 @@ These rules apply only to online tables. Against the computer nobody else waits.
 - **TIME-1.** A player has 30 seconds (or 60, `SET-6`) for each action: a bid, choosing trump, answering about a double, asking for trump or playing a card. The time starts when the player can act, so not while a trick or the reveal is still shown. Everyone sees the time left. The wait for a pair has its own 5 seconds (`PAIR-9`) and no other limit.
 - **TIME-2.** When the time is up, a bot acts for that player, knowing only what that seat may know. In the auction it passes, and it neither doubles nor redoubles. Otherwise it plays as the bots always do, up to and including the card.
 - **TIME-3.** A bot takes over a seat when its player has been gone for 60 seconds, has missed two turns in a row, or has chosen to leave. It plays at the normal pace of bots, and bids as they do. Everyone sees that a bot is playing. A player counts as gone when the connection is closed, or when nothing has been heard from it for 35 seconds. The 60 seconds count from when it was last heard.
-- **TIME-4.** The player gets the seat back as soon as they return, with the full time if it is their turn. A player who was there all the time has to say that they want to play on. What the bot did stays.
+- **TIME-4.** The player gets the seat back as soon as they return, unless someone has taken it meanwhile (`JOIN-3`), with the full time if it is their turn. A player who was there all the time has to say that they want to play on. What the bot did stays.
 - **TIME-5.** A player has no time limit while no other person is waiting. Those whose seat a bot has taken over do not count as waiting. When no person is playing, the match stands still.
+
+## Joining and watching online
+
+These rules apply only to online tables, during a match. **(decided 2026-12-17)**
+
+- **JOIN-1.** Anyone with the link may take a seat that a bot is playing: one that was empty when the match started, or whose player has left, was removed or is away. Nobody has to allow it. A person who already has a seat cannot take a second one.
+- **JOIN-2.** The bot finishes the deal in progress. The newcomer plays from the next deal on, and sees no card of that seat's current hand. Between deals they take over at once.
+- **JOIN-3.** The seat is then theirs. Its earlier player loses it, and on returning may watch (`WATCH-1`) or take another seat a bot plays.
+- **JOIN-4.** Scores, dealer and everything already played stay as they are.
+- **WATCH-1.** Up to four people who have no seat may watch a match. Each one asks, and the host answers yes or no. While the host is away, the player who stands in for them answers. Without a yes they see nothing of the match.
+- **WATCH-2.** A spectator chooses one seat and sees exactly what its player sees, at the same moment, including the hand. They may change seats at any time. They can never act, bid, double, declare or play.
+- **WATCH-3.** Everyone sees who is watching whom: the spectator's name stands beside the watched player's name.
+- **WATCH-4.** Spectators may join the conversation like players.
+- **WATCH-5.** The host may send a spectator away. Like a removed player, they cannot come back to that table with the same browser.
+- **WATCH-6.** A spectator may take a seat that a bot is playing (`JOIN-1`). They then stop watching.
+- **WATCH-7.** When the match is ended or over, spectators are in the waiting room like everyone else without a seat.
 
 ## Looking back
 
@@ -296,6 +312,8 @@ Confirmed as matching how the game is played at home, on 2026-12-16.
 | TRICK-6 | When hidden trump was led, its highest card wins, also if trump is revealed during the trick | Only trumps played after the request count |
 | BID-3 | Passing puts you out of the auction | You may bid again if the auction comes back to you |
 | DEAL-5 | Weak hands are never redealt | Redeal if, for example, a player has no points |
+| JOIN-2 | A newcomer takes over a bot's seat from the next deal | At once, with the bot's cards in hand |
+| WATCH-4 | Spectators may talk while they see a hand | They only listen during a deal |
 | DEAL-6 | The first player's four cards always hold points, because such a shuffle is never dealt | A visible redeal, or a player who may ask for one |
 | DEAL-2 | The same dealer redeals after a cancelled deal | The deal moves on |
 | TRUMP-1 | The bidder may choose a suit they do not hold | They must hold at least one card of it |

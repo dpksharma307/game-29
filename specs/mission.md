@@ -80,6 +80,7 @@ Decided 2026-12-16, built in phases 13 to 17. Players choose between playing wit
 - A player who loses the connection keeps their seat. After 60 seconds a bot plays for them until they return.
 - Each turn has a limit of 30 seconds, or 60 if the host chooses so. Then a bot plays that one turn. Nobody has a limit while no other person is waiting.
 - The host chooses the match length: first to 3 or to 6.
+- Newcomers can take over a bot during a match, and up to four others can watch one player's game with the host's yes. **(decided 2026-12-17)**
 - The host can end a match, remove a player and change the house rules between matches. **(decided 2026-12-17)**
 - Players can send a few ready-made messages. There is no typed chat.
 - Players can talk to each other if they choose to. Nothing is recorded. **(decided 2026-12-17, built in phases 19 and 20)**

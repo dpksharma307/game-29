@@ -171,7 +171,9 @@ test('nobody is sent a key, its hash, or a card that is not theirs', () => {
     expect(sent).not.toMatch(/hash/i);
     for (const message of visitor.received) {
       if (message.type === 'room') {
-        expect(Object.keys(message.room).sort()).toEqual(['host', 'members', 'settings', 'started', 'you']);
+        const during = message.room.started ? ['gamePoints', 'spectators'] : [];
+        expect(Object.keys(message.room).sort()).toEqual([...during, 'host', 'members', 'settings', 'started', 'you'].sort());
+        expect(message.room.spectators ?? []).toEqual([]);
         for (const member of message.room.members) {
           expect(Object.keys(member).sort()).toEqual(['away', 'bot', 'name', 'seat']);
         }

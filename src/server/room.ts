@@ -29,11 +29,26 @@ const MOST_VISITORS = 12;
 /** How many removed players are remembered. More than any honest table needs. */
 const MOST_REFUSED = 50;
 
+/** How many may watch a match (WATCH-1). */
+export const MOST_SPECTATORS = 4;
+
 /** A connection that knows when its visitor was last heard from. */
 export interface VisitorConnection extends Connection {
   heardAt: () => number;
   /** Set while they talk with the others. It has to outlast a sleeping table. */
   talker: { readonly id: string; readonly muted: boolean } | null;
+  /** Whether the visitor's page can take a seat or watch during a match. Older pages cannot. */
+  readonly canJoinLate: boolean;
+  /** Set while they ask to watch or watch. It has to outlast a sleeping table. */
+  spectator: Spectator | null;
+}
+
+/** Someone without a seat who asks to watch, or watches (WATCH-1). */
+export interface Spectator {
+  readonly id: string;
+  readonly name: string;
+  readonly status: 'asking' | 'watching';
+  readonly seat: Seat | null;
 }
 
 /** A person who has a seat. */
@@ -42,6 +57,8 @@ export interface Member {
   readonly name: string;
   /** A hash of their key, so that the key itself is not stored. */
   readonly keyHash: string;
+  /** Taken during a match: the number of the deal from which they play (JOIN-2). */
+  readonly from?: number;
 }
 
 /** An open connection to the table, with or without a seat. */
@@ -91,6 +108,10 @@ export class Room {
   readonly #visitors = new Map<string, Visitor>();
   /** When each person last sent a ready-made message. */
   readonly #spokeAt = new Map<string, number>();
+  /** Who asks to watch or watches, by the hash of their key, also while their connection is lost. */
+  readonly #spectators = new Map<string, Spectator>();
+  /** Who has lost their seat to whom in this match (JOIN-3). */
+  readonly #seatTaken = new Map<string, { seat: Seat; name: string }>();
   #members: readonly Member[];
   #refused: readonly string[];
   #settings: Settings;
@@ -113,7 +134,7 @@ export class Room {
       connection.close(CLOSE.removed);
       return;
     }
-    if (this.#table && !member) {
+    if (this.#table && !member && !connection.canJoinLate) {
       connection.close(CLOSE.started);
       return;
     }
@@ -123,9 +144,14 @@ export class Room {
       return;
     }
     this.#visitors.set(keyHash, newVisitor(connection));
+    const spectator = this.#spectators.get(keyHash) ?? null;
+    connection.spectator = spectator;
     this.#tellEveryone();
     if (this.#table && member) this.#table.connect(member.seat, connection);
     else earlier?.connection.close(CLOSE.replaced);
+    if (spectator?.seat) this.#table?.watch(connection, spectator.seat);
+    const taken = this.#seatTaken.get(keyHash);
+    if (taken && !member) send(connection, { type: 'seat-taken', ...taken });
   }
 
   /** Takes over the connections from before the table slept. Their visitors know how things are. */
@@ -137,6 +163,10 @@ export class Room {
     this.#table?.wakeUp(new Map(players));
     for (const [keyHash, connection] of connections) {
       this.#visitors.set(keyHash, newVisitor(connection));
+      const { spectator } = connection;
+      if (!spectator || this.#memberWith(keyHash)) continue;
+      this.#spectators.set(keyHash, spectator);
+      if (spectator.seat) this.#table?.watch(connection, spectator.seat);
     }
     for (const [keyHash, visitor] of this.#visitors) visitor.sent = this.#roomFor(keyHash);
   }
@@ -150,6 +180,7 @@ export class Room {
       return;
     }
     this.#visitors.delete(keyHash);
+    this.#table?.watch(connection, null);
     this.#tellEveryone();
     const member = this.#memberWith(keyHash);
     if (member) this.#table?.disconnect(member.seat, connection, since);
@@ -171,7 +202,11 @@ export class Room {
       return;
     }
     const member = this.#memberWith(keyHash);
-    if (!message || !member) return;
+    if (!message) return;
+    if (!member) {
+      this.#receiveFromSpectator(keyHash, visitor.connection, message);
+      return;
+    }
     switch (message.type) {
       case 'act':
       case 'ready':
@@ -201,26 +236,133 @@ export class Room {
       case 'say':
         this.#say(member, message);
         break;
+      case 'answer-watch':
+        if (member === this.#host()) this.#answer(message.id, message.yes);
+        break;
+      case 'send-away':
+        if (member === this.#host()) this.#sendAway(message.id);
+        break;
+      case 'talk':
+      case 'stop-talking':
+      case 'signal':
+        this.#talk(visitor.connection, message);
+    }
+  }
+
+  /** What someone without a seat may do during a match: ask to watch, watch, and talk (WATCH-1 to WATCH-6). */
+  #receiveFromSpectator(keyHash: string, connection: VisitorConnection, message: ClientMessage): void {
+    const spectator = this.#spectators.get(keyHash);
+    if (!this.#table) return;
+    if (message.type === 'ask-to-watch') {
+      if (spectator) return;
+      const problem = this.#nameProblem(message.name, keyHash) ?? (this.#watchers().length >= MOST_SPECTATORS ? 'full' : null);
+      if (problem) {
+        send(connection, { type: 'not-watching', problem });
+        return;
+      }
+      const name = usableName(message.name) ?? '';
+      this.#setSpectator(keyHash, { id: crypto.randomUUID(), name, status: 'asking', seat: null });
+      return;
+    }
+    if (spectator?.status !== 'watching') return;
+    switch (message.type) {
+      case 'watch':
+        this.#setSpectator(keyHash, { ...spectator, seat: message.seat });
+        this.#table.watch(connection, message.seat);
+        break;
+      case 'leave':
+        this.#stopWatching(keyHash);
+        break;
+      case 'talk':
+      case 'stop-talking':
+      case 'signal':
+        this.#talk(connection, message);
+    }
+  }
+
+  #talk(connection: VisitorConnection, message: Extract<ClientMessage, { type: 'talk' | 'stop-talking' | 'signal' }>): void {
+    switch (message.type) {
       case 'talk':
         if (!this.#options.voice) break;
-        visitor.connection.talker = {
-          id: visitor.connection.talker?.id ?? crypto.randomUUID(),
-          muted: message.muted,
-        };
+        connection.talker = { id: connection.talker?.id ?? crypto.randomUUID(), muted: message.muted };
         this.#tellEveryone();
         break;
       case 'stop-talking':
-        visitor.connection.talker = null;
+        connection.talker = null;
         this.#tellEveryone();
         break;
       case 'signal':
-        this.#passOn(visitor.connection, message);
+        this.#passOn(connection, message);
     }
+  }
+
+  /** The visitors who ask to watch or watch, with their connections. */
+  #watchers(): { keyHash: string; spectator: Spectator; connection: VisitorConnection }[] {
+    return [...this.#spectators].flatMap(([keyHash, spectator]) => {
+      const visitor = this.#visitors.get(keyHash);
+      return visitor ? [{ keyHash, spectator, connection: visitor.connection }] : [];
+    });
+  }
+
+  #setSpectator(keyHash: string, spectator: Spectator): void {
+    this.#spectators.set(keyHash, spectator);
+    const visitor = this.#visitors.get(keyHash);
+    if (visitor) visitor.connection.spectator = spectator;
+    this.#tellEveryone();
+  }
+
+  /** Makes a spectator an ordinary visitor again. */
+  #stopWatching(keyHash: string): void {
+    this.#spectators.delete(keyHash);
+    const visitor = this.#visitors.get(keyHash);
+    if (visitor) {
+      visitor.connection.spectator = null;
+      visitor.connection.talker = null;
+      this.#table?.watch(visitor.connection, null);
+    }
+    this.#tellEveryone();
+  }
+
+  /** The host's answer to someone who asks to watch (WATCH-1). */
+  #answer(id: string, yes: boolean): void {
+    const asking = this.#watchers().find(({ spectator }) => spectator.id === id && spectator.status === 'asking');
+    if (!asking) return;
+    if (yes) {
+      this.#setSpectator(asking.keyHash, { ...asking.spectator, status: 'watching' });
+      return;
+    }
+    this.#stopWatching(asking.keyHash);
+    send(asking.connection, { type: 'not-watching', problem: 'refused' });
+  }
+
+  /** WATCH-5 */
+  #sendAway(id: string): void {
+    const found = [...this.#spectators].find(([, spectator]) => spectator.id === id);
+    if (!found) return;
+    const [keyHash] = found;
+    this.#refused = [...this.#refused, keyHash].slice(-MOST_REFUSED);
+    this.#options.saveRefused(this.#refused);
+    const visitor = this.#visitors.get(keyHash);
+    this.#stopWatching(keyHash);
+    this.#visitors.delete(keyHash);
+    this.#tellEveryone();
+    visitor?.connection.close(CLOSE.removed);
+  }
+
+  /** Why a name cannot be used by this visitor, or null. Names of people and spectators differ. */
+  #nameProblem(text: string, keyHash: string): 'name-unusable' | 'name-taken' | null {
+    const name = usableName(text);
+    if (name === null) return 'name-unusable';
+    const others = [
+      ...this.#members.filter((member) => member.keyHash !== keyHash).map((member) => member.name),
+      ...this.#watchers().filter((other) => other.keyHash !== keyHash).map(({ spectator }) => spectator.name),
+    ];
+    return isNameTaken(name, others) ? 'name-taken' : null;
   }
 
   /** Gives a visitor a seat, or tells why not. */
   #sit(keyHash: string, message: Extract<ClientMessage, { type: 'sit' }>): SeatProblem | null {
-    if (this.#table) return null;
+    if (this.#table) return this.#take(keyHash, message);
     const { seat } = message;
     const others = this.#members.filter((member) => member.keyHash !== keyHash);
     if (others.some((member) => member.seat === seat)) return 'seat-taken';
@@ -238,6 +380,30 @@ export class Room {
     return null;
   }
 
+  /** Gives someone without a seat a seat that a bot plays during a match (JOIN-1 to JOIN-3). */
+  #take(keyHash: string, { name: text, seat }: Extract<ClientMessage, { type: 'sit' }>): SeatProblem | null {
+    const table = this.#table;
+    const visitor = this.#visitors.get(keyHash);
+    if (!table || !visitor || this.#memberWith(keyHash)) return 'seat-taken';
+    const earlier = this.#members.find((member) => member.seat === seat);
+    if (table.isWaiting(seat) || (earlier && !table.isStandIn(seat))) return 'seat-taken';
+    const problem = this.#nameProblem(text, keyHash);
+    if (problem) return problem;
+    const name = usableName(text) ?? '';
+    if (this.#spectators.has(keyHash)) this.#stopWatching(keyHash);
+    if (earlier) {
+      this.#seatTaken.set(earlier.keyHash, { seat, name });
+      const gone = this.#visitors.get(earlier.keyHash);
+      if (gone) send(gone.connection, { type: 'seat-taken', seat, name });
+    }
+    const from = table.take(seat);
+    this.#seatTaken.delete(keyHash);
+    const member: Member = { seat, name, keyHash, ...(from !== null && { from }) };
+    this.#setMembers([...this.#members.filter((other) => other !== earlier), member]);
+    table.connect(seat, visitor.connection);
+    return null;
+  }
+
   /** Frees a seat. During a match it stays theirs, and a bot plays for them (TIME-3). */
   #leave(member: Member, connection: Connection): void {
     if (this.#table && !this.#table.isOver) {
@@ -250,13 +416,21 @@ export class Room {
 
   #start(): void {
     if (this.#table && !this.#table.isOver) return;
+    this.#seatTaken.clear();
+    if (this.#members.some(({ from }) => from !== undefined)) {
+      this.#setMembers(this.#members.map(({ seat, name, keyHash }) => ({ seat, name, keyHash })));
+    }
     const table = this.#newTable();
     this.#options.beginMatch(table.record);
     this.#table = table;
     for (const [keyHash, { connection }] of this.#visitors) {
-      if (this.#memberWith(keyHash)) continue;
+      if (this.#memberWith(keyHash) || connection.canJoinLate) continue;
       this.#visitors.delete(keyHash);
       connection.close(CLOSE.started);
+    }
+    // Spectators of the last match go on watching the next one.
+    for (const { spectator, connection } of this.#watchers()) {
+      if (spectator.seat) table.watch(connection, spectator.seat);
     }
     this.#tellEveryone();
     for (const { keyHash, seat } of this.#members) {
@@ -271,6 +445,12 @@ export class Room {
     this.#options.endMatch();
     this.#table.end();
     this.#table = null;
+    // Everyone without a seat is in the waiting room (WATCH-7).
+    for (const keyHash of [...this.#spectators.keys()]) this.#stopWatching(keyHash);
+    this.#seatTaken.clear();
+    if (this.#members.some(({ from }) => from !== undefined)) {
+      this.#setMembers(this.#members.map(({ seat, name, keyHash }) => ({ seat, name, keyHash })));
+    }
     this.#tellEveryone();
     for (const { connection } of this.#visitors.values()) send(connection, { type: 'match-ended', seat });
   }
@@ -309,8 +489,12 @@ export class Room {
 
   #newTable(record?: MatchRecord, alreadyShown = false): OnlineTable {
     const { saveMatch, random } = this.#options;
+    const waiting = new Map(
+      this.#members.flatMap(({ seat, from }) => (record && from !== undefined ? [[seat, from] as const] : [])),
+    );
     return new OnlineTable({
       people: this.#members.map(({ seat }) => seat),
+      waiting,
       settings: this.#settings,
       alreadyShown,
       save: saveMatch,
@@ -369,6 +553,10 @@ export class Room {
 
   /** Lists every field by name, so that a hash is never sent. */
   #roomFor(visitorHash: string): string {
+    const watchers = this.#watchers();
+    const watching = watchers.filter(({ spectator }) => spectator.status === 'watching');
+    const asking = watchers.filter(({ spectator }) => spectator.status === 'asking');
+    const own = this.#spectators.get(visitorHash);
     const room: RoomView = {
       you: this.#memberWith(visitorHash)?.seat ?? null,
       host: this.#host()?.seat ?? null,
@@ -377,15 +565,30 @@ export class Room {
         name,
         away: !this.#visitors.has(keyHash),
         bot: this.#table?.isStandIn(seat) ?? false,
+        ...(this.#table?.isWaiting(seat) && { waits: true as const }),
       })),
       settings: this.#settings,
       started: this.#table !== null,
       ...(this.#options.voice && {
-        talkers: this.#members.flatMap(({ seat, keyHash }) => {
-          const talker = this.#visitors.get(keyHash)?.connection.talker;
-          return talker ? [{ id: talker.id, seat, muted: talker.muted }] : [];
-        }),
+        talkers: [
+          ...this.#members.flatMap(({ seat, keyHash }) => {
+            const talker = this.#visitors.get(keyHash)?.connection.talker;
+            return talker ? [{ id: talker.id, seat, muted: talker.muted }] : [];
+          }),
+          ...watching.flatMap(({ spectator: { name }, connection: { talker } }) =>
+            talker ? [{ id: talker.id, seat: null, muted: talker.muted, name }] : [],
+          ),
+        ],
       }),
+      ...(this.#table && {
+        gamePoints: this.#table.gamePoints,
+        spectators: watching.map(({ spectator: { id, name, seat } }) => ({ id, name, seat })),
+      }),
+      ...(asking.length > 0 &&
+        this.#memberWith(visitorHash) === this.#host() && {
+          asking: asking.map(({ spectator: { id, name } }) => ({ id, name })),
+        }),
+      ...(own && { watching: { name: own.name, status: own.status, seat: own.seat } }),
     };
     const message: ServerMessage = { type: 'room', room };
     return JSON.stringify(message);

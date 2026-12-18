@@ -32,6 +32,7 @@ This is a living document. Phases run in order, one at a time, each on its own b
 | 20. Voice | Talking at online tables in the published game | [x] |
 | 21. Host controls | The host can end a match, remove a player and change the rules | [x] |
 | 22. Points and colours | The first player always holds points, and hands alternate black and red | [x] |
+| 23. Joining and watching | Newcomers take over bots during a match, and others watch one player | [x] |
 
 ## Phases
 
@@ -244,6 +245,15 @@ See `specs/features/21-host-controls/`.
 See `specs/features/22-points-and-colours/`.
 
 **Accept when:** the user has played a few deals and finds the hand easier to read.
+
+### 23. Joining and watching
+
+- Take a seat that a bot plays, from the next deal (`JOIN-1` to `JOIN-4`).
+- Watch one player's game, with the host's yes, and talk (`WATCH-1` to `WATCH-7`).
+
+See `specs/features/23-joining-and-watching/`.
+
+**Accept when:** during a match with friends, someone has taken over a bot and someone else has watched and talked.
 
 ## Later
 

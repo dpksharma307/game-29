@@ -2,6 +2,12 @@
 
 Newest first. One section per roadmap phase.
 
+## Phase 23: Joining and watching
+
+- During a match, anyone with the link can take a seat that a bot plays. The bot finishes the deal, and the newcomer plays from the next one.
+- Up to four people can watch one player's game, after the host says yes. Everyone sees who watches whom, and spectators can talk.
+- The host can send a spectator away for good.
+
 ## Phase 22: Points and colours
 
 - The player who gets the first four cards always has at least one card worth points (rule `DEAL-6`). A shuffle without one is never dealt.

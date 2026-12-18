@@ -9,6 +9,7 @@ import {
   PING,
   PONG,
   PROTOCOL,
+  LATE,
   tableRequestFrom,
   type TableRequest,
 } from '../match/protocol';
@@ -36,6 +37,8 @@ export interface Env {
 interface Attached {
   readonly isIdle: boolean;
   readonly talker: VisitorConnection['talker'];
+  /** Missing in what was kept before there were spectators. */
+  readonly spectator?: VisitorConnection['spectator'];
 }
 
 const attachedTo = (socket: WebSocket): Attached =>
@@ -205,13 +208,14 @@ export class TableObject extends DurableObject<Env> {
     const [protocol, key, ...rest] = (request.headers.get('Sec-WebSocket-Protocol') ?? '')
       .split(',')
       .map((part) => part.trim());
-    if (protocol !== PROTOCOL || !isKey(key) || rest.length > 0) {
+    const canJoinLate = rest.length === 1 && rest[0] === LATE;
+    if (protocol !== PROTOCOL || !isKey(key) || (rest.length > 0 && !canJoinLate)) {
       return new Response('Not a key', { status: 400 });
     }
     const keyHash = await hashOf(key);
     if (!this.#room) return closed(CLOSE.gone);
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server, [keyHash]);
+    this.ctx.acceptWebSocket(server, canJoinLate ? [keyHash, LATE] : [keyHash]);
     this.#room.connect(keyHash, this.#connectionOf(server));
     return accepted(client);
   }
@@ -379,6 +383,13 @@ export class TableObject extends DurableObject<Env> {
         set talker(talker) {
           socket.serializeAttachment({ ...attachedTo(socket), talker });
         },
+        get spectator() {
+          return attachedTo(socket).spectator ?? null;
+        },
+        set spectator(spectator) {
+          socket.serializeAttachment({ ...attachedTo(socket), spectator });
+        },
+        canJoinLate: this.ctx.getTags(socket).includes(LATE),
         heardAt: () =>
           Math.max(
             this.#heardAt.get(socket) ?? 0,

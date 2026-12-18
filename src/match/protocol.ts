@@ -1,6 +1,6 @@
 import type { Action, Refusal } from '../engine/actions';
 import { TRUMPS } from '../engine/cards';
-import type { Seat } from '../engine/seats';
+import type { Seat, Team } from '../engine/seats';
 import type { Settings } from '../engine/settings';
 import type { Snapshot } from './live';
 import { isNameTaken, usableName } from './names';
@@ -31,9 +31,9 @@ export type TableMessage =
 /** Everything a visitor of an online table can send. */
 export type ClientMessage =
   | TableMessage
-  /** Takes a free seat, or changes seat or name. Only until the match starts. */
+  /** Takes a free seat, or changes seat or name. During a match, takes a seat a bot plays (JOIN-1). */
   | { readonly type: 'sit'; readonly name: string; readonly seat: Seat }
-  /** Frees the seat. During a match the seat stays theirs, and a bot plays (TIME-3). */
+  /** Frees the seat. During a match the seat stays theirs, and a bot plays (TIME-3). A spectator stops watching. */
   | { readonly type: 'leave' }
   /** The host starts the match, or another one after it. */
   | { readonly type: 'start' }
@@ -44,6 +44,14 @@ export type ClientMessage =
   | { readonly type: 'remove'; readonly seat: Seat }
   /** The host changes the house rules. Only in the waiting room. */
   | { readonly type: 'change-settings'; readonly settings: Settings }
+  /** Someone without a seat asks the host to watch the match (WATCH-1). */
+  | { readonly type: 'ask-to-watch'; readonly name: string }
+  /** The host's answer to someone who asks to watch. */
+  | { readonly type: 'answer-watch'; readonly id: string; readonly yes: boolean }
+  /** A spectator chooses whose game they see (WATCH-2). */
+  | { readonly type: 'watch'; readonly seat: Seat }
+  /** The host sends a spectator away, for good (WATCH-5). */
+  | { readonly type: 'send-away'; readonly id: string }
   /** Joins the conversation, or changes whether the own microphone is muted. */
   | { readonly type: 'talk'; readonly muted: boolean }
   | { readonly type: 'stop-talking' }
@@ -60,8 +68,26 @@ export interface Signal {
 export interface Talker {
   /** New each time they join, so that nothing meant for an earlier connection reaches them. */
   readonly id: string;
-  readonly seat: Seat;
+  /** Null for a spectator, who has a name instead. */
+  readonly seat: Seat | null;
   readonly muted: boolean;
+  readonly name?: string;
+}
+
+/** Someone who watches the match with the host's yes. */
+export interface SpectatorView {
+  /** Random, so that the host can answer or send them away without knowing their key. */
+  readonly id: string;
+  readonly name: string;
+  /** Whose game they see, once they have chosen. */
+  readonly seat: Seat | null;
+}
+
+/** A visitor's own part in watching. */
+export interface Watching {
+  readonly name: string;
+  readonly status: 'asking' | 'watching';
+  readonly seat: Seat | null;
 }
 
 /** A person at the table, as everyone with the link may see them. */
@@ -72,6 +98,8 @@ export interface MemberView {
   readonly away: boolean;
   /** A bot plays for them until they return (TIME-3). */
   readonly bot: boolean;
+  /** They have taken the seat during a deal, and play from the next one (JOIN-2). */
+  readonly waits?: true;
 }
 
 /** Who is at a table, as one visitor sees it. */
@@ -85,7 +113,18 @@ export interface RoomView {
   readonly started: boolean;
   /** Who is talking. Missing if the server offers no voice. */
   readonly talkers?: readonly Talker[];
+  /** Who watches, during a match (WATCH-3). */
+  readonly spectators?: readonly SpectatorView[];
+  /** Who asks to watch. Only the host is told. */
+  readonly asking?: readonly { readonly id: string; readonly name: string }[];
+  /** Set for a visitor who asks to watch or watches. */
+  readonly watching?: Watching;
+  /** The score of the match, for those who see no cards. */
+  readonly gamePoints?: Readonly<Record<Team, number>>;
 }
+
+/** Why someone does not watch. */
+export type WatchProblem = 'refused' | 'full' | 'name-taken' | 'name-unusable';
 
 /** Why somebody did not get a seat. */
 export type SeatProblem = 'seat-taken' | 'name-taken' | 'name-unusable';
@@ -108,6 +147,9 @@ export type ServerMessage =
   | { readonly type: 'said'; readonly seat: Seat; readonly phrase: Phrase }
   /** The host has ended the match. */
   | { readonly type: 'match-ended'; readonly seat: Seat }
+  /** Someone else has taken this visitor's seat (JOIN-3). */
+  | { readonly type: 'seat-taken'; readonly seat: Seat; readonly name: string }
+  | { readonly type: 'not-watching'; readonly problem: WatchProblem }
   | { readonly type: 'signal'; readonly from: string; readonly signal: Signal };
 
 /** What creating a table needs. Its creator is the first person there. */
@@ -120,6 +162,8 @@ export interface TableRequest {
 
 /** The name of our messages. A visitor connects with it and their key as WebSocket protocols. */
 export const PROTOCOL = 'game-29';
+/** Sent after the key by a page that can take a seat or watch during a match (JOIN-1, WATCH-1). */
+export const LATE = 'late';
 
 /** A visitor sends PING now and then. The answer shows that the connection still works. */
 export const PING = 'ping';
@@ -187,6 +231,15 @@ export function clientMessageFrom(text: string): ClientMessage | null {
         return { type: 'sit', name: message.name, seat: seatFrom(message.seat) };
       case 'remove':
         return { type: 'remove', seat: seatFrom(message.seat) };
+      case 'watch':
+        return { type: 'watch', seat: seatFrom(message.seat) };
+      case 'ask-to-watch':
+        return typeof message.name === 'string' ? { type: 'ask-to-watch', name: message.name } : null;
+      case 'answer-watch':
+        if (typeof message.id !== 'string' || typeof message.yes !== 'boolean') return null;
+        return { type: 'answer-watch', id: message.id, yes: message.yes };
+      case 'send-away':
+        return typeof message.id === 'string' ? { type: 'send-away', id: message.id } : null;
       case 'change-settings':
         return { type: 'change-settings', settings: settingsFrom(message.settings) };
       case 'say': {

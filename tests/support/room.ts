@@ -13,15 +13,19 @@ export class Visitor implements VisitorConnection {
   closed: number | null = null;
   isIdle = false;
   talker: VisitorConnection['talker'] = null;
+  spectator: VisitorConnection['spectator'] = null;
+  readonly canJoinLate: boolean;
   /** Browsers write regularly, unless a test makes this one silent. */
   silentSince: number | null = null;
   heardAt = () => this.silentSince ?? Date.now();
   readonly room: Room;
   readonly hash: string;
 
-  constructor(room: Room, hash: string) {
+  /** An older page cannot take a seat or watch during a match. */
+  constructor(room: Room, hash: string, canJoinLate = false) {
     this.room = room;
     this.hash = hash;
+    this.canJoinLate = canJoinLate;
   }
 
   send = (text: string) => {
@@ -89,8 +93,8 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
     random: seededSource(seed),
     voice,
   });
-  const visit = (hash: string) => {
-    const visitor = new Visitor(room, hash);
+  const visit = (hash: string, canJoinLate = false) => {
+    const visitor = new Visitor(room, hash, canJoinLate);
     room.connect(hash, visitor);
     return visitor;
   };
@@ -100,7 +104,7 @@ export function openRoom(stored: Stored = { members: [] }, alreadyShown = false,
 /** Four friends, of whom Asha came first. */
 export function seatFour(seed?: number, changes?: Partial<Settings>, voice?: boolean) {
   const open = openRoom(undefined, false, seed, changes, voice);
-  const [asha, ben, chitra, dev] = ['hash-a', 'hash-b', 'hash-c', 'hash-d'].map(open.visit);
+  const [asha, ben, chitra, dev] = ['hash-a', 'hash-b', 'hash-c', 'hash-d'].map((hash) => open.visit(hash));
   if (!asha || !ben || !chitra || !dev) throw new Error('Nobody came');
   asha.sit('Asha', 'south');
   ben.sit('Ben', 'east');

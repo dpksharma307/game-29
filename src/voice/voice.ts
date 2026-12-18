@@ -205,11 +205,15 @@ export class VoiceSession {
       this.#hasAsked = false;
       return;
     }
-    if (room.you === null || !room.talkers) {
+    // Spectators talk too (WATCH-4).
+    const isSpectator = room.you === null && room.watching?.status === 'watching';
+    if ((room.you === null && !isSpectator) || !room.talkers) {
       this.#end(room.talkers ? null : 'switched-off');
       return;
     }
-    const own = room.talkers.find(({ seat }) => seat === room.you);
+    const own = room.talkers.find(({ seat, name }) =>
+      room.you === null ? seat === null && name === room.watching?.name : seat === room.you,
+    );
     if (!own) {
       this.#closeAll();
       if (this.#hasAsked) return;
@@ -371,7 +375,7 @@ export class VoiceSession {
     const isRecent = (at: number) => Date.now() - at < SIGN_STAYS;
     const speaking = room.talkers
       .filter(({ id }) => isRecent(id === this.#ownId ? this.#ownLoudAt : (this.#links.get(id)?.loudAt ?? 0)))
-      .map(({ seat }) => seat);
+      .flatMap(({ seat }) => (seat ? [seat] : []));
     const before = this.#state.speaking;
     if (speaking.length === before.size && speaking.every((seat) => before.has(seat))) return;
     this.#set({ speaking: new Set(speaking) });
@@ -401,8 +405,8 @@ export class VoiceSession {
   }
 }
 
-const nameOf = ({ seat }: Talker, { members }: RoomView) =>
-  members.find((member) => member.seat === seat)?.name ?? '';
+const nameOf = ({ seat, name }: Talker, { members }: RoomView) =>
+  name ?? members.find((member) => member.seat === seat)?.name ?? '';
 
 /** How loud it is now on both ends of a connection, from 0 to 1. */
 async function loudnessOf(connection: RTCPeerConnection | null): Promise<{ own: number; other: number }> {
