@@ -370,10 +370,16 @@ test('each problem with a table has its own explanation and a way back', async (
   await join(await newFriend(browser, 'Dev'), link, 'West');
   await expect(late.page.getByText('All four seats are taken.')).toBeVisible();
   await expect(late.page.getByRole('button', { name: /^Sit/ })).toHaveCount(0);
+  // Once the match has started, all four seats are played by people, so there is only watching (WATCH-1).
+  // Older pages are told that the match has started, which the server tests check.
   await asha.page.getByRole('button', { name: 'Start match' }).click();
-  await expect(late.page.getByRole('alert')).toContainText('already started');
-  await late.page.reload();
-  await expect(late.page.getByRole('alert')).toContainText('already started');
+  for (const again of [false, true]) {
+    if (again) await late.page.reload();
+    await expect(late.page.getByRole('heading', { name: 'The match is on' })).toBeVisible();
+    await expect(late.page.getByRole('alert')).toHaveCount(0);
+    await expect(late.page.getByRole('button', { name: /^Take this seat/ })).toHaveCount(0);
+    await expect(late.page.getByRole('button', { name: 'Ask to watch' })).toBeVisible();
+  }
 
   await late.page.goto(`${HOME}#table=${'0'.repeat(64)}`);
   await expect(late.page.getByRole('alert')).toContainText('no longer exists');

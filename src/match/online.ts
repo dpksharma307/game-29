@@ -306,6 +306,8 @@ export class OnlineSession {
           trouble: null,
           room: message.room,
           ...(message.room.you !== null && { seatTaken: null }),
+          // What went wrong in the waiting room does not concern a match, nor the other way round.
+          ...(message.room.started !== this.#state.room?.started && { problem: null, watchProblem: null }),
           ...(message.room.started ? { endedBy: null } : NO_MATCH),
           ...(!this.#maySee(message.room) && NO_MATCH),
         });

@@ -13,13 +13,8 @@ export function Stored({ onBack }: { onBack: () => void }) {
         <h2>On the server</h2>
         <p>
           The names, seats, house rules, cards and moves of your table, and when they were made. Also
-          a code for each player’s browser, so that you get your own seat back. Anyone with the link
-          can see the names and the score.
-        </p>
-        <p>
-          The names of spectators are not stored. They are kept only while they watch. For a player or
-          spectator whom the host sends away, the code of their browser is kept, so that they cannot
-          come back.
+          a code for each player’s browser, so that you get your seat back, or stay out if the host
+          sends you away. Spectators’ names are not stored. Anyone with the link sees names and score.
         </p>
         <p>
           A table is deleted {hours(KEPT_HOURS)} after its last move, or after{' '}
@@ -27,8 +22,8 @@ export function Stored({ onBack }: { onBack: () => void }) {
           may be able to restore deleted data for up to 30 days.
         </p>
         <p>
-          Cloudflare sees your internet address, as the host of every website does. It uses it to limit
-          how many tables one address creates. The game does not store it.
+          Like every website’s host, Cloudflare sees your internet address. It limits how many tables
+          one address creates. The game does not store it.
         </p>
         <p>Talk is encrypted and never recorded. The others’ devices see your internet address.</p>
         <h2>On this device</h2>
