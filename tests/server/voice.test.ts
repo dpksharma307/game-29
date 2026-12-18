@@ -18,7 +18,7 @@ const join = (visitor: Visitor) => {
   return talker.id;
 };
 const talkers = (visitor: Visitor) =>
-  visitor.view.talkers?.map(({ seat, muted }) => `${seat}${muted ? ' muted' : ''}`);
+  visitor.view.talkers?.map(({ seat, muted }) => `${seat ?? 'spectator'}${muted ? ' muted' : ''}`);
 
 test('everyone sees who talks and who is muted, also those who do not talk', () => {
   const { asha, ben, chitra, all } = seatFour(undefined, undefined, true);

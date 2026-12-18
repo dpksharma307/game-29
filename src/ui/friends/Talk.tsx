@@ -1,15 +1,15 @@
-import { useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import type { RoomView } from '../../match/protocol';
-import type { VoiceSession, VoiceState } from '../../voice/voice';
-import { Panel } from '../Panel';
-import styles from './friends.module.css';
-import { talkerText, voiceProblemText } from './texts';
+import { useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import type { RoomView } from "../../match/protocol";
+import type { VoiceSession, VoiceState } from "../../voice/voice";
+import { Panel } from "../Panel";
+import styles from "./friends.module.css";
+import { talkerText, voiceProblemText } from "./texts";
 
 interface TalkProps {
   voice: VoiceSession;
   room: RoomView;
   /** Where the button is: in a corner of the card table, or in a line with others. */
-  corner: 'bottomLeft' | 'none';
+  corner: "bottomLeft" | "none";
   /** Opens the panel while the button mutes instead. */
   dialogRef: RefObject<HTMLDialogElement | null>;
 }
@@ -23,10 +23,34 @@ export function Talk({ voice, room, corner, dialogRef }: TalkProps) {
   const { status, isMuted, problem, links, silenced } = state;
   const { members, you } = room;
   const talkers = room.talkers ?? [];
+  // Spectators talk too (WATCH-4).
+  const isSpectator = you === null && room.watching?.status === "watching";
   // The server offers no voice, or this visitor has no seat.
-  if ((!room.talkers && problem !== 'switched-off') || you === null) return null;
-  const isOn = status === 'on';
-  const others = members.filter(({ seat }) => seat !== you);
+  if (
+    (!room.talkers && problem !== "switched-off") ||
+    (you === null && !isSpectator)
+  )
+    return null;
+  const isOn = status === "on";
+  const others = [
+    ...members
+      .filter(({ seat }) => seat !== you)
+      .map(({ seat, name }) => ({
+        key: seat,
+        name,
+        talker: talkers.find((other) => other.seat === seat),
+      })),
+    ...(room.spectators ?? [])
+      .filter(({ name }) => name !== room.watching?.name)
+      .map(({ id, name }) => ({
+        key: id,
+        name: `${name} (watching)`,
+        talker: talkers.find(
+          (other) => other.seat === null && other.name === name,
+        ),
+        silenceName: name,
+      })),
+  ];
   const button = buttonFor(state, talkers.length, voice);
 
   return (
@@ -47,25 +71,32 @@ export function Talk({ voice, room, corner, dialogRef }: TalkProps) {
           )}
           {isOn ? (
             <p role="status">
-              {isMuted ? 'Your microphone is muted. You still hear the others.' : 'Your microphone is on.'}
+              {isMuted
+                ? "Your microphone is muted. You still hear the others."
+                : "Your microphone is on."}
             </p>
           ) : (
             <p>
-              Everyone at this table who joins hears everyone else. Nothing is recorded. The devices
-              connect directly, so the others’ devices can see your internet address.
+              Everyone at this table who joins hears everyone else. Nothing is
+              recorded. The devices connect directly, so the others’ devices can
+              see your internet address.
             </p>
           )}
           <p>Please do not talk about your cards while a deal is running.</p>
           {others.length > 0 ? (
             <ul role="list" aria-label="Who is talking">
-              {others.map(({ seat, name }) => {
-                const talker = talkers.find((other) => other.seat === seat);
+              {others.map(({ key, name: shown, talker, ...rest }) => {
+                const name = "silenceName" in rest ? rest.silenceName : shown;
                 const isSilenced = silenced.has(name);
                 return (
-                  <li key={seat}>
+                  <li key={key}>
                     <span>
-                      <bdi>{name}</bdi>: {talkerText(talker, isOn ? links.get(talker?.id ?? '') : undefined)}
-                      {isSilenced && ', silenced by you'}
+                      <bdi>{shown}</bdi>:{" "}
+                      {talkerText(
+                        talker,
+                        isOn ? links.get(talker?.id ?? "") : undefined,
+                      )}
+                      {isSilenced && ", silenced by you"}
                     </span>
                     {(isOn || isSilenced) && (
                       <button
@@ -74,7 +105,7 @@ export function Talk({ voice, room, corner, dialogRef }: TalkProps) {
                           voice.silence(name, !isSilenced);
                         }}
                       >
-                        {isSilenced ? 'Hear again' : 'Silence'}
+                        {isSilenced ? "Hear again" : "Silence"}
                         <span className={styles.spoken}> {name}</span>
                       </button>
                     )}
@@ -93,22 +124,23 @@ export function Talk({ voice, room, corner, dialogRef }: TalkProps) {
                   voice.setMuted(!isMuted);
                 }}
               >
-                {isMuted ? 'Unmute' : 'Mute'}
+                {isMuted ? "Unmute" : "Mute"}
               </button>
             )}
-            {problem !== 'switched-off' && (!isOn || problem || [...links.values()].includes('failed')) && (
-              <button
-                type="button"
-                aria-disabled={status === 'starting'}
-                onClick={() => void voice.join()}
-              >
-                {status === 'starting'
-                  ? 'Waiting for the microphone…'
-                  : isOn || problem
-                    ? 'Try again'
-                    : 'Turn on microphone'}
-              </button>
-            )}
+            {problem !== "switched-off" &&
+              (!isOn || problem || [...links.values()].includes("failed")) && (
+                <button
+                  type="button"
+                  aria-disabled={status === "starting"}
+                  onClick={() => void voice.join()}
+                >
+                  {status === "starting"
+                    ? "Waiting for the microphone…"
+                    : isOn || problem
+                      ? "Try again"
+                      : "Turn on microphone"}
+                </button>
+              )}
             {isOn && (
               <button
                 type="button"
@@ -142,17 +174,19 @@ function buttonFor(
     </>
   );
   const join = () => void voice.join();
-  if (problem === 'stopped') return { text: two('Mic stopped', 'Try again'), onPress: join };
-  if (problem === 'silent') return { text: two('No sound', 'Try again'), onPress: join };
-  if (problem === 'switched-off') return { text: 'Talk is off' };
-  if (problem) return { text: 'Talk: problem' };
-  if (status === 'on') {
+  if (problem === "stopped")
+    return { text: two("Mic stopped", "Try again"), onPress: join };
+  if (problem === "silent")
+    return { text: two("No sound", "Try again"), onPress: join };
+  if (problem === "switched-off") return { text: "Talk is off" };
+  if (problem) return { text: "Talk: problem" };
+  if (status === "on") {
     return {
-      text: isMuted ? two('Muted', 'Unmute') : two('Mic on', 'Mute'),
+      text: isMuted ? two("Muted", "Unmute") : two("Mic on", "Mute"),
       onPress: () => {
         voice.setMuted(!isMuted);
       },
     };
   }
-  return { text: talkers > 0 ? `Talk (${String(talkers)})` : 'Talk' };
+  return { text: talkers > 0 ? `Talk (${String(talkers)})` : "Talk" };
 }

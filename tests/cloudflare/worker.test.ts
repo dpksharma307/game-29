@@ -245,7 +245,9 @@ test('who may connect, and what the others are told', async () => {
   expect(await closeCode(await connect(started.table, `game-29, ${newKey()}`))).toBe(CLOSE.started);
   expect(await closeCode(await connect(env.TABLES.newUniqueId().toString(), `game-29, ${key}`))).toBe(CLOSE.gone);
   expect(await closeCode(await connect('0'.repeat(64), `game-29, ${key}`))).toBe(CLOSE.gone);
-  for (const protocols of ['game-29', 'game-29, ', 'game-29, wrong', `other, ${key}`, `game-29, ${key}, more`]) {
+  // A newer page may come during a match, to take a seat or watch (JOIN-1, WATCH-1).
+  expect(await closeCode(await connect(started.table, `game-29, ${newKey()}, late`))).toBeNull();
+  for (const protocols of ['game-29', 'game-29, ', 'game-29, wrong', `other, ${key}`, `game-29, ${key}, more`, `game-29, ${key}, late, late`]) {
     expect((await connect(started.table, protocols)).status, protocols).toBe(400);
   }
   expect((await connect('x', `game-29, ${key}`)).status).toBe(404);
@@ -476,6 +478,56 @@ test('a table whose match was ended is kept for another hour, and knows nothing 
   await until(() => {
     expect(later.snapshot.view.gamePoints).toEqual({ 'south-north': 0, 'east-west': 0 });
   });
+});
+
+test('WATCH-1, WATCH-2: a spectator keeps watching while the table sleeps', async () => {
+  const created = await create(['south']);
+  const host = await Client.open(created, 'south');
+  const response = await connect(created.table, `game-29, ${newKey()}, late`);
+  if (!response.webSocket) throw new Error('No connection');
+  const spectator = new Client(response.webSocket);
+  spectator.say({ type: 'ask-to-watch', name: 'Eva' });
+  await until(() => {
+    expect(host.room?.asking?.[0]?.name).toBe('Eva');
+  });
+  host.say({ type: 'answer-watch', id: host.room?.asking?.[0]?.id ?? '', yes: true });
+  await until(() => {
+    expect(spectator.room?.watching?.status).toBe('watching');
+  });
+  spectator.say({ type: 'watch', seat: 'south' });
+  await until(() => {
+    expect(spectator.states.length).toBeGreaterThan(0);
+  });
+  await evictDurableObject(stubOf(created.table), { webSockets: 'hibernate' });
+  const before = spectator.states.length;
+  host.act();
+  await until(() => {
+    expect(spectator.states.length).toBeGreaterThan(before);
+    expect(host.room?.spectators).toEqual([{ id: expect.any(String) as string, name: 'Eva', seat: 'south' }]);
+  });
+  expect(spectator.snapshot.view.seat).toBe('south');
+  expect(spectator.snapshot.actions).toEqual([]);
+});
+
+test('JOIN-2: a newcomer who waits for the next deal is stored as such', async () => {
+  const created = await create(['south']);
+  const host = await Client.open(created, 'south');
+  await until(() => {
+    expect(host.snapshot.view.deal?.stage.name).toBe('auction');
+  });
+  const response = await connect(created.table, `game-29, ${newKey()}, late`);
+  if (!response.webSocket) throw new Error('No connection');
+  const eva = new Client(response.webSocket);
+  eva.say({ type: 'sit', name: 'Eva', seat: 'east' });
+  await until(() => {
+    expect(eva.room?.members.find(({ seat }) => seat === 'east')).toMatchObject({ name: 'Eva', waits: true });
+  });
+  await abortAllDurableObjects();
+  const back = await Client.open(created, 'south');
+  await until(() => {
+    expect(back.room?.members.find(({ seat }) => seat === 'east')).toMatchObject({ name: 'Eva', bot: true, waits: true });
+  });
+  expect(eva.states).toEqual([]);
 });
 
 test('a removed player and changed house rules are remembered after a stop', async () => {

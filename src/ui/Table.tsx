@@ -55,6 +55,10 @@ export interface OnlineExtras {
   talk: ReactNode;
   /** Who is speaking now, as far as this device hears it. */
   speaking: ReadonlySet<Seat>;
+  /** The names of those who watch each seat (WATCH-3). */
+  watchers?: Partial<Record<Seat, readonly string[]>>;
+  /** For a spectator: shown instead of a player's moves (WATCH-2). */
+  watching?: ReactNode;
 }
 
 interface TableProps {
@@ -236,7 +240,9 @@ export function Table({
           </div>
         ) : (
           <>
-            {online?.bots.includes(you.seat) && !online.isLost ? (
+            {online?.watching ? (
+              online.watching
+            ) : online?.bots.includes(you.seat) && !online.isLost ? (
               <div
                 onClickCapture={() => {
                   hasActed.current = true;
@@ -316,9 +322,11 @@ function turnOf({ deal }: SeatView): Seat | null {
 
 /** What others should know about a person besides the game. */
 function onlineNotes(seat: Seat, hasResult: boolean, online?: OnlineExtras): string[] {
-  if (online?.bots.includes(seat)) return ['Bot is playing'];
-  if (online?.away.includes(seat)) return ['Away'];
-  return hasResult && online?.ready.includes(seat) ? ['Ready'] : [];
+  const watchers = online?.watchers?.[seat] ?? [];
+  const watched = watchers.length > 0 ? [`${watchers.join(', ')} watching`] : [];
+  if (online?.bots.includes(seat)) return ['Bot is playing', ...watched];
+  if (online?.away.includes(seat)) return ['Away', ...watched];
+  return [...(hasResult && online?.ready.includes(seat) ? ['Ready'] : []), ...watched];
 }
 
 function seatNotes(view: SeatView, seat: Seat, isTurn: boolean, wonTrick: boolean, hasClock: boolean): string[] {

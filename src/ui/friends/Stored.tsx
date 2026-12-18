@@ -14,7 +14,12 @@ export function Stored({ onBack }: { onBack: () => void }) {
         <p>
           The names, seats, house rules, cards and moves of your table, and when they were made. Also
           a code for each player’s browser, so that you get your own seat back. Anyone with the link
-          can see the names until the match starts.
+          can see the names and the score.
+        </p>
+        <p>
+          The names of spectators are not stored. They are kept only while they watch. For a player or
+          spectator whom the host sends away, the code of their browser is kept, so that they cannot
+          come back.
         </p>
         <p>
           A table is deleted {hours(KEPT_HOURS)} after its last move, or after{' '}

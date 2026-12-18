@@ -40,8 +40,18 @@ interface Clock {
   readonly timer: ReturnType<typeof setTimeout>;
 }
 
+/** A spectator's connection, and what it was last sent (WATCH-2). */
+interface Watcher {
+  readonly connection: Connection;
+  seat: Seat;
+  sent: string;
+  sentClock: string | null;
+}
+
 interface TableOptions {
   people: readonly Seat[];
+  /** Seats taken during a match, with the number of the deal from which their people play (JOIN-2). */
+  waiting?: ReadonlyMap<Seat, number>;
   settings?: Settings;
   record?: MatchRecord;
   /** The connected players have already seen everything. */
@@ -62,7 +72,10 @@ interface TableOptions {
  */
 export class OnlineTable {
   readonly #match: LiveMatch;
-  readonly #people: readonly Seat[];
+  readonly #people: Set<Seat>;
+  /** Seats whose new people play from the deal with this number on (JOIN-2). A bot plays them until then. */
+  readonly #waiting: Map<Seat, number>;
+  readonly #watchers = new Map<Connection, Watcher>();
   readonly #speed: number;
   readonly #clockSpeed: number;
   readonly #turnTime: number;
@@ -81,12 +94,15 @@ export class OnlineTable {
   #nextDeal: ReturnType<typeof setTimeout> | undefined;
 
   constructor({ speed = 1, clockSpeed = 1, onChange = () => undefined, ...options }: TableOptions) {
-    this.#people = options.people;
+    this.#people = new Set(options.people);
+    this.#waiting = new Map(options.waiting);
     this.#speed = speed;
     this.#clockSpeed = clockSpeed;
     this.#onChange = onChange;
     for (const seat of options.people) this.#goneSince.set(seat, Date.now());
-    this.#match = new LiveMatch({ ...options, speed, equalPairWait: true });
+    const people = options.people.filter((seat) => !this.#waiting.has(seat));
+    this.#match = new LiveMatch({ ...options, people, speed, equalPairWait: true });
+    for (const seat of this.#waiting.keys()) this.#standIns.add(seat);
     this.#turnTime = this.#match.look('south').view.settings.turnTime * 1000;
     this.#match.subscribe(() => {
       this.#update();
@@ -108,6 +124,51 @@ export class OnlineTable {
     return this.#standIns.has(seat);
   }
 
+  /** Whether this seat has been taken during a deal, and its person plays from the next one (JOIN-2). */
+  isWaiting(seat: Seat): boolean {
+    return this.#waiting.has(seat);
+  }
+
+  /** How many deals have been dealt in this match. */
+  get dealNumber(): number {
+    return this.#match.record.steps.filter((step) => 'deck' in step).length;
+  }
+
+  /** The score, which anyone may know. */
+  get gamePoints() {
+    return this.#lookAtTable().view.gamePoints;
+  }
+
+  /**
+   * Gives a seat that a bot plays to a new person (JOIN-1). During a deal the bot
+   * finishes it, and returns the number of the deal from which the person plays.
+   */
+  take(seat: Seat): number | null {
+    this.#people.add(seat);
+    this.#missed.delete(seat);
+    this.#ready.delete(seat);
+    const earlier = this.#players.get(seat);
+    this.#players.delete(seat);
+    if (earlier) earlier.connection.isIdle = false;
+    this.#goneSince.set(seat, Date.now());
+    this.#handOver(seat);
+    if (this.#isBetweenDeals() || this.isOver) {
+      this.#update();
+      return null;
+    }
+    const from = this.dealNumber + 1;
+    this.#waiting.set(seat, from);
+    this.#update();
+    return from;
+  }
+
+  /** Lets a connection see what one seat sees, without acting (WATCH-2). Null stops it. */
+  watch(connection: Connection, seat: Seat | null): void {
+    if (seat === null) this.#watchers.delete(connection);
+    else this.#watchers.set(connection, { connection, seat, sent: '', sentClock: null });
+    this.#update();
+  }
+
   /** Whether somebody's time is running. */
   get hasClock(): boolean {
     return this.#clock !== null;
@@ -117,9 +178,9 @@ export class OnlineTable {
   connect(seat: Seat, connection: Connection): void {
     const earlier = this.#players.get(seat);
     this.#players.set(seat, { connection, sent: '', sentClock: null });
-    connection.isIdle = false;
+    connection.isIdle = this.#waiting.has(seat);
     this.#goneSince.delete(seat);
-    this.#giveBack(seat);
+    if (!this.#waiting.has(seat)) this.#giveBack(seat);
     earlier?.connection.close(CLOSE.replaced);
     this.#update();
   }
@@ -130,7 +191,7 @@ export class OnlineTable {
       // While anyone is still being waited for, a table does not sleep.
       for (const seat of this.#people) {
         const connection = connections.get(seat);
-        if (!connection || connection.isIdle) this.#handOver(seat);
+        if (!connection || connection.isIdle || this.#waiting.has(seat)) this.#handOver(seat);
       }
     }
     for (const [seat, connection] of connections) {
@@ -163,12 +224,13 @@ export class OnlineTable {
     this.#clock = null;
     for (const { connection } of this.#players.values()) connection.isIdle = false;
     this.#players.clear();
+    this.#watchers.clear();
   }
 
   /** Handles what a player sent. Whatever does not fit the moment is ignored. */
   receive(seat: Seat, message: TableMessage): void {
     const player = this.#players.get(seat);
-    if (!player) return;
+    if (!player || this.#waiting.has(seat)) return;
     if (message.type === 'resume') {
       this.#giveBack(seat);
     } else if (message.type === 'ready') {
@@ -210,6 +272,7 @@ export class OnlineTable {
 
   /** Runs, deals and sends as the match and the connections now require. */
   #update(): void {
+    this.#letWaitingPlay();
     this.#run();
     if (this.#handOverGone()) return; // That has updated everyone.
     this.#setClock();
@@ -228,6 +291,8 @@ export class OnlineTable {
       }, RESULT_TIME / this.#speed);
     }
     for (const [seat, player] of this.#players) {
+      // Nothing of the hand that a bot finishes (JOIN-2).
+      if (this.#waiting.has(seat)) continue;
       const state = this.#stateFor(seat);
       if (state !== player.sent) {
         player.sent = state;
@@ -235,10 +300,32 @@ export class OnlineTable {
       }
       this.#sendClock(player);
     }
+    for (const [connection, watcher] of this.#watchers) {
+      const state = this.#stateFor(watcher.seat, true);
+      if (state !== watcher.sent) {
+        watcher.sent = state;
+        connection.send(state);
+      }
+      this.#sendClock(watcher);
+    }
+  }
+
+  /** Once their deal has come, people who took a seat during a match play it (JOIN-2). */
+  #letWaitingPlay(): void {
+    const dealNumber = this.dealNumber;
+    for (const [seat, from] of [...this.#waiting]) {
+      if (dealNumber < from) continue;
+      this.#waiting.delete(seat);
+      const player = this.#players.get(seat);
+      if (player) {
+        player.connection.isIdle = false;
+        this.#giveBack(seat);
+      }
+    }
   }
 
   /** Everyone is told the same, and only when a clock starts or stops. */
-  #sendClock(player: Player): void {
+  #sendClock(player: Player | Watcher): void {
     const clock = this.#clock;
     if (player.sentClock === (clock?.turn ?? null)) return;
     player.sentClock = clock?.turn ?? null;
@@ -251,7 +338,7 @@ export class OnlineTable {
     if (this.#nextGone !== undefined) clearTimeout(this.#nextGone);
     this.#nextGone = undefined;
     if (!this.#running || this.isOver) return false;
-    const gone = this.#people
+    const gone = [...this.#people]
       .filter((seat) => !this.#standIns.has(seat) && this.#goneSince.has(seat))
       .map((seat) => ({
         seat,
@@ -325,17 +412,19 @@ export class OnlineTable {
     return this.#match.look('south');
   }
 
-  #stateFor(seat: Seat): string {
+  /** A spectator sees what the seat's player sees, but is asked for nothing (WATCH-2). */
+  #stateFor(seat: Seat, isWatcher = false): string {
+    const snapshot = this.#match.look(seat);
     const message: ServerMessage = {
       type: 'state',
-      snapshot: this.#match.look(seat),
+      snapshot: isWatcher ? { ...snapshot, actions: [] } : snapshot,
       ready: [...this.#ready],
     };
     return JSON.stringify(message);
   }
 }
 
-const send = ({ connection }: Player, message: ServerMessage) => {
+const send = ({ connection }: { readonly connection: Connection }, message: ServerMessage) => {
   connection.send(JSON.stringify(message));
 };
 

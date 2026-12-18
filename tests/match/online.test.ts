@@ -70,9 +70,43 @@ function open() {
   return { session, sockets, calls, page, newest, letIn, state: () => session.getState() };
 }
 
-test('the key goes into the protocol, never into the address', () => {
+test('the key goes into the protocol, never into the address, and the page says that it can join late', () => {
   const { calls } = open();
-  expect(calls).toEqual([['wss://tables.test/tables/abc', ['game-29', 'secret']]]);
+  expect(calls).toEqual([['wss://tables.test/tables/abc', ['game-29', 'secret', 'late']]]);
+});
+
+test('JOIN-2, JOIN-3, WATCH-2: no cards stay on the screen of someone who may not see them anymore', () => {
+  const { newest, letIn, state, session } = open();
+  letIn();
+  const snapshot = { actions: [] } as unknown as Snapshot;
+  const started = { ...ROOM, started: true };
+  newest().hear({ type: 'room', room: started });
+  newest().hear({ type: 'state', snapshot, ready: [] });
+  expect(state().snapshot).toEqual(snapshot);
+  // The seat is taken by someone else.
+  newest().hear({ type: 'seat-taken', seat: 'south', name: 'Eva' });
+  expect(state()).toMatchObject({ snapshot: null, seatTaken: { seat: 'south', name: 'Eva' } });
+  newest().hear({ type: 'room', room: { ...started, you: null } });
+  expect(state().seatTaken).toEqual({ seat: 'south', name: 'Eva' });
+  // Watching one player, then another.
+  const watching = (seat: 'north' | 'east' | null) => ({ ...started, you: null, watching: { name: 'Ben', status: 'watching' as const, seat } });
+  newest().hear({ type: 'room', room: watching('north') });
+  newest().hear({ type: 'state', snapshot, ready: [] });
+  newest().hear({ type: 'room', room: watching('north') });
+  expect(state().snapshot).toEqual(snapshot);
+  newest().hear({ type: 'room', room: watching('east') });
+  expect(state().snapshot).toBeNull();
+  // A seat taken during a deal shows nothing until the next one.
+  newest().hear({ type: 'state', snapshot, ready: [] });
+  newest().hear({ type: 'room', room: { ...started, members: [{ seat: 'east', name: 'Ben', away: false, bot: true, waits: true }] } });
+  newest().hear({ type: 'room', room: { ...started, members: [{ seat: 'east', name: 'Ben', away: false, bot: true, waits: true }] } });
+  expect(state()).toMatchObject({ snapshot: null, seatTaken: null });
+  newest().hear({ type: 'not-watching', problem: 'refused' });
+  expect(state().watchProblem).toBe('refused');
+  session.askToWatch('Ben');
+  expect(state().watchProblem).toBeNull();
+  expect(newest().sent.at(-1)).toBe('{"type":"ask-to-watch","name":"Ben"}');
+  session.stop();
 });
 
 test('a lost connection is opened again, more and more slowly, until it works', () => {

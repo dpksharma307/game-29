@@ -483,3 +483,36 @@ test('the published game can talk, and a match against the computer has none of 
   await expect(page.getByRole('button', { name: /^(Talk|Mic)/ })).toHaveCount(0);
   expect(await page.evaluate('[voice.asked, voice.connections.length]')).toEqual([0, 0]);
 });
+
+test('WATCH-4: a spectator talks with the players, and leaves the conversation when sent away', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { host, guests, link } = await open(browser, 2);
+  const [ben] = guests;
+  if (!ben) throw new Error('Nobody came');
+  await host.page.getByRole('button', { name: /^Start/ }).click();
+  await host.page.getByRole('list', { name: 'Card table' }).waitFor();
+  const fay = await newFriend(browser, 'Fay', { permissions: ['microphone'] });
+  await fay.page.addInitScript(WATCH);
+  await fay.page.goto(link);
+  await fay.page.getByLabel('Your name').fill('Fay');
+  await fay.page.getByRole('button', { name: 'Ask to watch' }).click();
+  await host.page.getByRole('alertdialog').getByRole('button', { name: /^Yes/ }).click();
+  await fay.page.getByRole('button', { name: 'Asha, South' }).click();
+  await expect(fay.page.getByText('You are watching Asha.')).toBeVisible();
+  for (const friend of [host, ben, fay]) {
+    await talk(friend);
+    await closePanel(friend);
+  }
+  for (const friend of [host, ben, fay]) await hears(friend, 2);
+  await openPanel(host);
+  await expect(host.page.getByRole('list', { name: 'Who is talking' }).getByText('Fay (watching): microphone on')).toBeVisible();
+  await closePanel(host);
+  await host.page.getByRole('button', { name: 'Rules' }).click();
+  await host.page.getByRole('button', { name: 'Send Fay away' }).click();
+  await host.page.getByRole('button', { name: 'Yes, send away' }).click();
+  await expect(fay.page.getByText('The host has removed you from this table.')).toBeVisible();
+  await host.page.getByRole('button', { name: 'Close' }).click();
+  await hears(host, 1);
+  expect(await microphones(fay)).toEqual(['ended']);
+  expect([host, ben, fay].flatMap(({ errors }) => errors)).toEqual([]);
+});

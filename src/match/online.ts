@@ -5,6 +5,7 @@ import type { Snapshot } from './live';
 import {
   CLOSE,
   isTableId,
+  LATE,
   PING,
   PONG,
   PROTOCOL,
@@ -16,6 +17,7 @@ import {
   type Talker,
   type ServerMessage,
   type TableRequest,
+  type WatchProblem,
 } from './protocol';
 import { objectFrom } from './record';
 
@@ -60,6 +62,10 @@ export interface OnlineState {
   readonly isTimeUp: boolean;
   /** Who has ended the last match, until the next one starts. */
   readonly endedBy: Seat | null;
+  /** Who has taken this visitor's seat during the match (JOIN-3). */
+  readonly seatTaken: { readonly seat: Seat; readonly name: string } | null;
+  /** Why this visitor does not watch, after asking (WATCH-1). */
+  readonly watchProblem: WatchProblem | null;
 }
 
 /** The part of a browser's WebSocket that is needed. */
@@ -107,6 +113,8 @@ export class OnlineSession {
     clock: null,
     isTimeUp: false,
     endedBy: null,
+    seatTaken: null,
+    watchProblem: null,
   };
   #socket: Socket | null = null;
   #failures = 0;
@@ -180,6 +188,25 @@ export class OnlineSession {
     this.#send({ type: 'say', phrase });
   }
 
+  /** Asks the host to watch the match (WATCH-1). */
+  askToWatch(name: string): void {
+    this.#set({ watchProblem: null });
+    this.#send({ type: 'ask-to-watch', name });
+  }
+
+  answerWatch(id: string, yes: boolean): void {
+    this.#send({ type: 'answer-watch', id, yes });
+  }
+
+  /** Chooses whose game a spectator sees (WATCH-2). */
+  watch(seat: Seat): void {
+    this.#send({ type: 'watch', seat });
+  }
+
+  sendAway(id: string): void {
+    this.#send({ type: 'send-away', id });
+  }
+
   /** The host brings everyone back to the waiting room. */
   endMatch(): void {
     this.#send({ type: 'end-match' });
@@ -210,7 +237,7 @@ export class OnlineSession {
     this.#drop()?.close();
     const { server, table, key, openSocket = openWebSocket } = this.#options;
     const url = `${server.replace(/^http/, 'ws')}/tables/${table}`;
-    const socket = openSocket(url, [PROTOCOL, key]);
+    const socket = openSocket(url, [PROTOCOL, key, LATE]);
     this.#socket = socket;
     this.#awaitsPong = false;
     socket.onopen = () => {
@@ -278,7 +305,9 @@ export class OnlineSession {
           connection: 'open',
           trouble: null,
           room: message.room,
+          ...(message.room.you !== null && { seatTaken: null }),
           ...(message.room.started ? { endedBy: null } : NO_MATCH),
+          ...(!this.#maySee(message.room) && NO_MATCH),
         });
         break;
       case 'state':
@@ -310,21 +339,41 @@ export class OnlineSession {
       case 'match-ended':
         this.#set({ endedBy: message.seat });
         break;
+      case 'seat-taken':
+        this.#set({ seatTaken: { seat: message.seat, name: message.name }, ...NO_MATCH });
+        break;
+      case 'not-watching':
+        this.#set({ watchProblem: message.problem });
+        break;
       case 'signal':
         this.onSignal?.(message.from, message.signal);
     }
+  }
+
+  /**
+   * Whether the cards shown so far may stay: not for someone who has lost their seat,
+   * who waits for the next deal (JOIN-2), or who watches someone else now.
+   */
+  #maySee(room: RoomView): boolean {
+    const before = this.#state.room;
+    if (room.you !== null) {
+      return before?.you === room.you && !room.members.some(({ seat, waits }) => seat === room.you && waits);
+    }
+    const seat = room.watching?.status === 'watching' ? room.watching.seat : null;
+    return seat !== null && before?.watching?.seat === seat;
   }
 
   /** Shows who has joined or left the conversation, unless we have just come ourselves. */
   #noteTalkers({ talkers = [], you }: RoomView): void {
     if (this.#state.connection !== 'open') return;
     const before = this.#state.room?.talkers ?? [];
+    // Spectators have no seat at which it could be shown.
     const without = (some: readonly Talker[], others: readonly Talker[]) =>
-      some.filter(({ id, seat }) => seat !== you && !others.some((other) => other.id === id));
-    for (const { seat } of without(before, talkers)) {
+      some.flatMap(({ id, seat }) => (seat && seat !== you && !others.some((other) => other.id === id) ? [seat] : []));
+    for (const seat of without(before, talkers)) {
       this.#show({ id: ++this.#spoken, seat, phrase: 'left-talk' });
     }
-    for (const { seat } of without(talkers, before)) {
+    for (const seat of without(talkers, before)) {
       this.#show({ id: ++this.#spoken, seat, phrase: 'joined-talk' });
     }
   }

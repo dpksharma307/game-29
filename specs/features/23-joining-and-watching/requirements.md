@@ -1,6 +1,6 @@
 # Phase 23: Joining and watching - requirements
 
-Status: draft, 2026-12-17. Roadmap phase 23.
+Status: accepted, 2026-12-17. Roadmap phase 23.
 
 ## Goal
 

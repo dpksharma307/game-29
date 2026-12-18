@@ -1,6 +1,6 @@
 import type { Settings } from '../../engine/settings';
 import type { Trouble } from '../../match/online';
-import type { SeatProblem, Talker } from '../../match/protocol';
+import type { SeatProblem, Talker, WatchProblem } from '../../match/protocol';
 import type { LinkStatus, VoiceProblem } from '../../voice/voice';
 
 /** When the free plan of the server starts anew, in the player's own time. */
@@ -52,6 +52,15 @@ export const settingsText = ({
     `doubling ${doubling ? 'on' : 'off'}`,
     `${String(turnTime)} s a turn`,
   ].join(', ');
+
+/** Why someone does not watch (WATCH-1). */
+export const watchProblemText = (problem: WatchProblem): string =>
+  ({
+    refused: 'The host has said no.',
+    full: 'Four people are watching already.',
+    'name-taken': 'This name is already used here. Please choose another one.',
+    'name-unusable': 'Please enter a name of 1 to 12 characters.',
+  })[problem];
 
 export const voiceProblemText = (problem: VoiceProblem): string =>
   ({
